@@ -195,11 +195,12 @@ function pos(d,alt=false){
  return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k}
 }
 function clear(){side=0;mate=null;sel=-1;focus=null;timer=0}
-function start(){
+function start(endless=false){
+ if(endless&&!endlessOpen())return
  reflect()
  let lv=soul.levels.slice()
 
- loadMap();g={hero:soul.hero,lv,souls:0,leaks:0,built:0,slain:0,medals:[],newAwards:[],unlock:"",intro:0,eruption:5,rune:null,boss:null,left:0,clock:0,combos:0,fields:[],echo:[],deaths:[],labels:[],shake:0,slow:0,picked:[],mods:new Set(),wave:0,hp:15,cash:155+[0,0,20,0,35,45,60,75][stage]+(best>=2?20:0)+lv[6]*5,mana:40+lv[4]*5,towers:[],foes:[],shots:[],fx:[],power:1+lv[0]*.04,rate:1,reach:0,bonus:0,charge:1+lv[5],choices:[]}
+ loadMap();g={endless,brokeRecord:false,hero:soul.hero,lv,souls:0,leaks:0,built:0,slain:0,medals:[],newAwards:[],unlock:"",intro:0,eruption:5,rune:null,boss:null,left:0,clock:0,combos:0,fields:[],echo:[],deaths:[],labels:[],shake:0,slow:0,picked:[],mods:new Set(),wave:0,hp:15,cash:155+[0,0,20,0,35,45,60,75][stage]+(best>=2?20:0)+lv[6]*5,mana:40+lv[4]*5,towers:[],foes:[],shots:[],fx:[],power:1+lv[0]*.04,rate:1,reach:0,bonus:0,charge:1+lv[5],choices:[]}
  speed=1;clear();mode='ready'
 }
 function say(t){msg=t;timer=1.6}
@@ -256,7 +257,7 @@ function rank(id){
 }
 function deal(exclude=[]){
  const kinds=new Set(guns().map(t=>t.k))
- let valid=gifts.map((_,i)=>i).filter(i=>i<8?i!==4||g.hp<15:(i>=synergyStart||kinds.has(gifts[i][3]))&&!g.picked.includes(i))
+ let valid=gifts.map((_,i)=>i).filter(i=>!(g.endless&&g.rate>=4&&i===1)).filter(i=>i<8?i!==4||g.hp<15:(i>=synergyStart||kinds.has(gifts[i][3]))&&!g.picked.includes(i))
  let choices=[]
  for(let slot=0;slot<3;slot++){
  let pool=valid.filter(i=>!choices.includes(i))
@@ -270,11 +271,11 @@ function deal(exclude=[]){
  g.choices=choices
 }
 function wave(){
- clear();mode='fight';g.wave++;g.combos=0;g.resonance=0;g.boss=null;g.rune=null;g.left=7+g.wave*2+Math.min(stage,5);g.delay=0;g.echo=[]
+ clear();mode='fight';g.wave++;g.combos=0;g.resonance=0;g.boss=null;g.rune=null;g.left=g.endless?Math.min(46,10+2*g.wave):7+g.wave*2+Math.min(stage,5);g.delay=0;g.echo=[]
 }
 function victory(){
  finishWave();clear();g.shots=[];g.fx=[];g.fields=[];g.labels=[];g.echo=[];g.deaths=[];g.shake=g.slow=0
- if(g.wave===8){saveProgress(stage+1);mode='win';return}
+ if(!g.endless&&g.wave===8){saveProgress(stage+1);mode='win';return}
  g.cash+=30;mode='gift'
  g.refresh=1+g.lv[8]+Number(g.hero===0);deal()
 }
@@ -341,6 +342,8 @@ try{
  const old=JSON.parse(localStorage.getItem('mochao.soul.v1'))
  if(old&&Array.isArray(old.levels)&&old.levels.length===9&&Array.isArray(old.done))Object.assign(soul,old)
 }catch{}
+// 兼容只有章节进度的老存档，重开第一关不撤销通关资格
+if(soul.clears<cleared){soul.clears=cleared;saveSoul()}
 function saveSoul(){
  try{localStorage.setItem('mochao.soul.v1',JSON.stringify(soul));storeFailed=false;dirty=false}
  catch{storeFailed=true}
@@ -370,11 +373,12 @@ function checkDeeds(run=g){
 }
 function finishWave(){
  let old=best
- record(g.wave)
+ if(!g.endless)record(g.wave)
  g.unlock=old<2&&best>=2?'永久解锁 · 开局金币 +20':old<4&&best>=4?'永久解锁 · 雷塔':''
  earn(2)
  if(g.hero===4)g.hp=Math.min(15,g.hp+1)
- if(g.wave===8){
+ if(g.endless)saveTideRecord()
+ else if(g.wave===8){
  g.firstWin=stage+1>soul.clears
  if(g.firstWin){earn(25);soul.clears=stage+1}
  if(!g.leaks)soul.perfect++
@@ -485,11 +489,12 @@ checkDeeds(null)
 
 function monster(k,hp,d=0,small=false){
  if(!seen.has(k)){seen.add(k);dirty=true;try{localStorage.setItem('mochao.seen',JSON.stringify([...seen]))}catch{}}
- return {...pos(d),silence:0,rush:0,guard:0,ward:0,tags:{},lock:0,bleed:0,arrow:0,tilt:0,d,k,hp,max:hp,small,v:(1.03+g.wave*.055)*(1+Math.min(4,stage)*.04)*beasts[k][2],cold:0,flash:0,age:0,shield:k===4||k===9?2:0,freeze:0,mark:0,burn:0,poison:0}
+ return {...pos(d),silence:0,rush:0,guard:0,ward:0,tags:{},lock:0,bleed:0,arrow:0,tilt:0,d,k,hp,max:hp,small,v:(1.03+(g.endless?Math.min(30,g.wave):g.wave)*.055)*(1+Math.min(4,stage)*.04)*beasts[k][2],cold:0,flash:0,age:0,shield:k===4||k===9?2:0,freeze:0,mark:0,burn:0,poison:0}
 }
 // 首次出场关卡从零计，图鉴收藏与本局刷怪规则互相独立
 const debut=[0,0,0,0,1,1,2,2,3,7,1,2,3,4,5,6]
 function spawn(){
+ if(g.endless)return spawnTide()
  let w=g.wave,n=--g.left,deck=[[0],[0,1,0],[2,1,0,4],[4,0,2,1],[5,0,2,6,1],[6,7,1,4,5],[8,0,4,7,6,2],[7,5,8,2,1,6,4]][w-1].filter(id=>debut[id]<=stage)
  if(stage===0&&w>=3)deck=w<5?[0,1,0,2,0,0]:w<7?[1,1,0,0,2,0]:[0,1,0,2,0,1]
  let boss=n===0&&w%4===0,k=boss?rulers[stage]:deck[n%deck.length]
@@ -575,11 +580,11 @@ function bossAI(e,dt){
  if(q===2){jam(1.2);reinforcements();rush()}
  break
  }
- fx(e,0,75);quake(2.6);towerSound([5,4,3,2,1,5,3,0][stage],true)
- floatText(e,techniques[stage][q],true)
+ fx(e,0,75);quake(2.6);towerSound([5,4,3,2,1,5,3,0][rulerIndex(g.wave)],true)
+ floatText(e,techniques[rulerIndex(g.wave)][q],true)
 }
 function bossBar(e){
- let s=e.silence>0?'封印 '+Math.ceil(e.silence)+'秒':e.freeze>0?'定身':e.warn>0?'将施展 '+techniques[stage][e.phase]:['初阵','变阵','狂怒'][e.phase]
+ let s=e.silence>0?'封印 '+Math.ceil(e.silence)+'秒':e.freeze>0?'定身':e.warn>0?'将施展 '+techniques[rulerIndex(g.wave)][e.phase]:['初阵','变阵','狂怒'][e.phase]
  txt(beasts[e.k][0],68,673,18)
  txt(s,222,673,15);txt(Math.ceil(e.hp/e.max*100)+'%',382,673,16)
  rect(21,688,408,9,M);rect(21,688,408*e.hp/e.max,9,K)
@@ -594,7 +599,7 @@ function bossBanner(){
  brush(4,300,442,151)
  for(let i=0;i<25;i++)dot(20+r()*410,304+(i%2?145:0)+j(10),r()*4)
  ring(94,376,55,P,2,W);bossPortrait(b,94,381,1.48,t)
- txt(themes[stage]+'  ·  '+(g.wave===4?'前哨':'守关'),293,337,16,P)
+ txt(g.endless?'无尽 · 第 '+g.wave+' 波':themes[stage]+'  ·  '+(g.wave===4?'前哨':'守关'),293,337,16,P)
  txt(beasts[b.k][0],293,380,38,P)
  txt('画 × 封印，打断蓄力',293,423,16,P)
  })
@@ -695,6 +700,10 @@ function quake(n){g.shake=Math.max(g.shake,n)}
 function field(p,k,d,r,life=2,moving=false,hot=false){
  g.fields.push({x:p.x,y:p.y,d:p.d||0,k,power:d,r,life,moving,hot,tick:0})
  if(g.fields.length>32)g.fields.shift()
+}
+// 无尽第 21 波起逐步抵抗持续伤害，避免只靠百分比毒伤无限清场。
+function tideResist(){
+ return g.endless?Math.min(.85,Math.max(0,g.wave-20)*.025):0
 }
 function burn(b,d){
  b.burn=2;b.heat=d*.45+(perk(1,4)?b.max*.03:0)
@@ -814,7 +823,7 @@ function stats(t){
  if(g.resonance>g.clock)haste*=1.3
  return {range:Math.round(([134,122,124,144,138,160,127][k]+g.reach+(!k&&has(2)?55:0))*(misty()?.84:1)),
  damage:(stage===1&&k===3?1.25:1)*[16,27,12,23,12,60,21][k]*g.power*1.65**(t.lv-1)*(b&&k!==1?2.1:a&&k===1?1.85:1)*(!k&&has(2)?1.2:1),
- gap:[.52,1.38,.81,1.12,.87,2.1,.89][k]/g.rate/haste*(a&&!k?.46:1),
+ gap:Math.max(g.endless?.085:0,[.52,1.38,.81,1.12,.87,2.1,.89][k]/g.rate/haste*(a&&!k?.46:1)),
  radius:k===5?(a?105:72):(b?118:83)+(has(4)?40:0),slow:a?.19:.5,chain:(a?5:3)+(has(9)?3:0)}
 }
 // 射速按游戏时间计算，包含分支和墨宝加成，不受播放倍速影响
@@ -864,7 +873,7 @@ function hurt(e,n,dotDamage=false,crit=false){
  }
  let boss=e.boss
  if(boss){
- soul.bosses++;let bounty=g.wave===8?10:5;earn(bounty);reflect()
+ soul.bosses++;let bounty=g.wave%8===0?10:5;earn(bounty);reflect()
  floatText(e,'墨魂 +'+bounty)
  quake(6);g.slow=.36;floatText(e,'破阵',true)}
  g.deaths.push({x:e.x,y:e.y,life:.5,boss,seed:Math.floor(Math.random()*5000)+1})
@@ -931,7 +940,7 @@ function impact(o){
  if(perk(4,8)){e.cold=2;e.slow=.55}
  for(let b of g.foes)if(b===e||has(12)&&dist(e,b)<80)mist(b,d*(t.path===1?2.18:1.04))
  react(e,k,d);hurt(e,d)
- if(perk(4,10))hurt(e,e.venom*2,true)
+ if(perk(4,10))hurt(e,e.venom*2*(1-tideResist()),true)
  }else if(k===6){
  if(perk(6,3))for(let b of around(e,145))b.d=Math.max(0,b.d+Math.max(-.65,Math.min(.65,e.d-b.d)))
  if(perk(6,5))field(e,6,d*.21,82)
@@ -1144,9 +1153,9 @@ function update(dt){
  if(e.hp<=0)continue
  let prev=e.age;e.age+=dt
  let tick=n=>Math.floor(prev/n)!==Math.floor(e.age/n)
- if(e.bleed>0)hurt(e,e.cut*dt,true)
- if(e.burn>0)hurt(e,e.heat*dt,true)
- if(e.poison>0)hurt(e,e.venom*dt,true);else e.stacks=0
+ if(e.bleed>0)hurt(e,e.cut*dt*(1-tideResist()),true)
+ if(e.burn>0)hurt(e,e.heat*dt*(1-tideResist()),true)
+ if(e.poison>0)hurt(e,e.venom*dt*(1-tideResist()),true);else e.stacks=0
  if(e.hp<=0)continue
  for(let key of ['cold','flash','bleed','arrow','freeze','burn','poison','mark','silence','guard','rush','ward'])e[key]-=dt
  if(e.k===5&&e.silence<=0&&tick(2)){fx(e,0,65);for(let b of g.foes)if(b!==e&&b.hp>0&&dist(b,e)<110)b.hp=Math.min(b.max,b.hp+.06*b.max)}
@@ -1531,11 +1540,6 @@ function enemy(e,time,portrait=false){
  if(e.k===5){poly([-24,-10,0,-29,24,-10],P,2);txt('十',0,-17,12);line([16,16,21,-20],3);ring(21,-21,4,P,2)}
  if(e.k===6)for(let a of [-1,1]){line([a*9,8,a*24,-4,a*18,18,a*25,19],3);line([a*4,-13,a*9,-30],2)}
  if(e.k===7){poly([-13,-17,0,-23,13,-17,11,3,5,12,-5,12,-11,3],P);dot(-6,-4,5);dot(6,-4,5)}
- if(e.boss)for(let b of g.foes)if(b.owner===e)b.hp=0
- if(e.revive&&e.silence<=0){
- let bone=monster(0,Math.round(e.max*.27),e.d,true)
- g.foes.push(bone);floatText(bone,'复生')
- }
  if(e.k===8&&e.silence<=0)for(let a of [-1,1]){ring(13*a,-15,10,K);dot(14*a,-16,4,P);dot(15*a,-16,2)}
  if(e.k===9){for(let a of [-1,1]){poly([a*5,-14,a*25,-34,a*21,-12,a*12,5],K);line([a*10,-11,a*21,-24],1,P)}ring(0,-21,10,K);dot(0,-21,5,P);dot(0,-21,3)}
  if(e.shield)ring(0,0,22,null,2,D)
@@ -1760,7 +1764,7 @@ function towerSound(k,hit=false){
 let bossTrack,bossGain,playingBoss=false
 function scoreMix(){
  if(!bossGain)return
- let on=!!(g?.boss?.hp>0&&!['home','win','lose'].includes(mode)&&!(mode==='book'&&back==='home')&&!(mode==='guide'&&guideBack==='home'))
+ let on=!!(g?.boss?.hp>0&&!['home','win','lose','tide'].includes(mode)&&!(mode==='book'&&back==='home')&&!(mode==='guide'&&guideBack==='home'))
  if(on===playingBoss)return
  playingBoss=on
  bossGain.gain.setTargetAtTime(on?.85:0,audioCtx.currentTime,.16)
@@ -1819,7 +1823,8 @@ const updates=[
  ['2026.12.29','画符御敌，八关开战','新增五种符术。','画叉可打断首领蓄力。','重绘八张主题地图。','八位首领各有三段招式。'],
  ['2026.12.29','更新公告上线','可从封面或暂停页查看历次更新。','未读公告会显示「新」字标记。','打开公告后自动清除标记。'],
  ['2026.12.29','守卷堂开放','消耗墨魂可修习兵道、术道和财道天赋。','六位守卷人可自由切换。','新增十六项成就，奖励自动入账。','修复失守后重复提示雷塔和金币解锁的问题。'],
- ['2026.12.29','公告改为分点展示','每项改动单独列出，方便快速浏览。','历次公告也已按新格式整理。']
+ ['2026.12.29','公告改为分点展示','每项改动单独列出，方便快速浏览。','历次公告也已按新格式整理。'],
+ ['2026.12.29','无尽墨潮','通关八关后永久解锁无尽模式。','每四波轮换首领，敌人逐波增强。','自动记录历史最高守住波次。','可回看最佳阵容、塔位、墨宝和天赋。']
 ]
 let noticePage=0,noticeFrom='home',noticeRead=0
 try{noticeRead=Number(localStorage.getItem('mochao.notice'))||0}catch{}
@@ -1860,6 +1865,130 @@ function notices(){
  txt((noticePage+1)+' / '+pages,225,739,19)
  if(noticePage+1<pages)btn(304,713,119,51,'较早公告',()=>noticePage++,true)
 }
+// 无尽模式永久解锁。通关进度重开时，只重置当前章节。
+const endlessOpen=()=>soul.clears>=scrolls.length||cleared===scrolls.length
+const tideKey='mochao.endless.v1'
+let tideRecord=null,tideFrom='home',tideTab=0,chosenTower=0,treasurePage=0,tideSaveError=false
+function loadTideRecord(){
+ try{
+ let r=JSON.parse(localStorage.getItem(tideKey))
+ if(r&&Number.isSafeInteger(r.wave)&&r.wave>0&&Array.isArray(r.towers)&&Array.isArray(r.picked)&&keepers[r.hero]&&r.wave>(tideRecord?.wave||0))tideRecord=r
+ }catch{}
+}
+loadTideRecord()
+function saveTideRecord(){
+ // 先比较本机纪录，防止旧标签页或同波阵容覆盖更高成绩
+ loadTideRecord()
+ g.brokeRecord=g.wave>(tideRecord?.wave||0)
+ if(!g.brokeRecord)return
+ const part=({k,lv,path})=>({k,lv,path})
+ const towers=g.towers.map(t=>({...part(t),x:t.x,y:t.y,fusion:t.fusion,partner:t.partner?part(t.partner):null}))
+ tideRecord={wave:g.wave,hp:g.hp,slain:g.slain,hero:g.hero,lv:g.lv.slice(),towers,picked:g.picked.slice(),date:new Date().toLocaleDateString('zh-CN')}
+ try{localStorage.setItem(tideKey,JSON.stringify(tideRecord));tideSaveError=false}
+ catch{tideSaveError=true}
+}
+function beginTide(){
+ if(!endlessOpen())return
+ stage=7;start(true)
+}
+function showTide(){
+ loadTideRecord();tideFrom=mode;tideTab=0;treasurePage=0;chosenTower=0;mode='tide'
+}
+// 无尽继承墨渊海地形，首领按四波一组轮替。普通波与首领波共用同一条生命成长曲线。
+const rulerIndex=w=>g.endless?Math.floor((w-1)/4)%rulers.length:stage
+function spawnTide(){
+ let w=g.wave,n=--g.left,lap=Math.floor((w-1)/4),boss=n===0&&w%4===0
+ const packs=[[0,1,0,2,4],[1,4,6,0,2,5],[2,5,4,7,0,6],[6,8,2,7,1,5,4],[7,5,2,8,4,1,6,8]]
+ let deck=packs[Math.min(4,Math.floor((w-1)/2))]
+ let k=boss?rulers[rulerIndex(w)]:deck[(n+w+lap)%deck.length]
+ let power=56*1.55**Math.min(w-1,7)*1.19**Math.min(150,Math.max(0,w-8))*(1+Math.max(0,w-158)*.35)**2
+ let e=monster(k,Math.round(power*beasts[k][1]*(boss&&w===4?.78:1)))
+ if(boss)bornBoss(e)
+ g.foes.push(e)
+ g.delay=Math.max(.29,.84-w*.028)
+}
+function pageOfGifts(items,y,rows){
+ let pages=Math.max(1,Math.ceil(items.length/rows))
+ treasurePage=Math.min(treasurePage,pages-1)
+ if(!items.length)txt('守住一波后可选取墨宝',225,y+100,19,G)
+ items.slice(treasurePage*rows,treasurePage*rows+rows).forEach((id,i)=>{
+ let v=y+i*70
+ box(23,v,404,58,P,1.3)
+ txt(gifts[id][0],96,v+29,18,rank(id)===3?A:K)
+ txt(gifts[id][1],284,v+29,14)
+ })
+ let base=y+rows*70
+ if(treasurePage)btn(28,base,102,43,'上一页',()=>treasurePage--)
+ if(pages>1)txt((treasurePage+1)+' / '+pages,225,base+22,17)
+ if(treasurePage+1<pages)btn(320,base,102,43,'下一页',()=>treasurePage++,true)
+}
+function tideMap(r){
+ let xy=p=>[90+(p.x-60)*54/66,257+(p.y-151)*45/66]
+ let route=trace(7),p=route.flatMap(xy)
+ line(p,29,K);line(p,26,L)
+ for(let i=0;i<route.length-1;i++){
+ let [x,y]=xy(route[i]),[u,v]=xy(route[i+1])
+ local((x+u)/2,(y+v)/2,1,()=>line([-2,-4,3,0,-2,4],1.4,G),Math.atan2(v-y,u-x))
+ }
+ for(let i of [0,route.length-1]){let [x,y]=xy(route[i]);ring(x,y,16,K);txt(i?'核':'潮',x,y,16,P)}
+ for(let i=0;i<6;i++)for(let j=0;j<8;j++)if(!route.some(o=>o.x===60+i*66&&o.y===151+j*66))dot(90+i*54,257+j*45,2,M)
+ r.towers.forEach((t,i)=>{
+ let [x,y]=xy(t)
+ if(chosenTower===i)ring(x,y,22,P,2.3)
+ local(x,y+3,.63,()=>citadel(t,0))
+ hit(x-25,y-22,50,44,()=>chosenTower=i)
+ })
+ let t=r.towers[chosenTower]
+ if(!t){txt('此波未部署防御塔',225,640,17);return}
+ const describe=b=>types[b.k]+'塔 '+b.lv+'阶 · '+(b.path?branches[b.k][b.path-1]:'未分支')
+ txt(t.partner?fusions[t.fusion][2]:towerName(t),225,614,21)
+ txt(parts(t).map(describe).join('  ＋  '),225,642,16)
+ txt('点塔查看配置  ·  击杀 '+r.slain+'  ·  墨核 '+r.hp+'/15',225,672,15,D)
+}
+function tideHall(){
+ back=tideFrom;heading('无 尽 墨 潮')
+ let open=endlessOpen(),r=open?tideRecord:null
+ if(!r){
+ for(let i=0;i<8;i++){
+ let x=78+i%4*98,y=212+Math.floor(i/4)*136
+ ring(x,y,38,P,2);bossPortrait({k:rulers[i]},x,y,1,0)
+ txt(scrolls[i][0],x,y+59,17)
+ if(i<soul.clears)stamp(x+32,y+18,'已破')
+ }
+ txt(open?'历史最高 · 暂无纪录':'通关八关后永久解锁',225,481,24)
+ txt(open?'从第一波开始，守住一波即可留名':'已通关 '+soul.clears+' / 8',225,526,18)
+ line([52,563,398,563],1.2,G)
+ txt('坚守墨渊海 · 每四波迎战一位首领',225,607,18)
+ txt('每波可选墨宝，破纪录时自动保存阵容',225,644,16)
+ txt('第 21 波起，敌人逐渐抵抗持续伤害',225,680,15,D)
+ }else{
+ txt('历史最高  '+r.wave+' 波',132,128,23)
+ txt(keepers[r.hero][0]+'  ·  '+r.date,326,129,16)
+ ;['最佳阵容','墨宝 '+r.picked.length,'天赋'].forEach((name,i)=>btn(22+i*138,165,130,47,name,()=>{tideTab=i;treasurePage=0},i===tideTab))
+ if(!tideTab)tideMap(r)
+ else if(tideTab===1)pageOfGifts(r.picked,233,6)
+ else{
+ keeperArt(r.hero,97,284,1.12)
+ txt(keepers[r.hero][0],277,267,23)
+ txt(keepers[r.hero][1],279,304,14)
+ ;['兵道','术道','财道'].forEach((name,i)=>{
+ let x=88+i*137
+ brush(x-51,354,102,38);txt(name,x,372,19,P)
+ for(let j=0;j<3;j++){
+ let index=i*3+j,y=440+j*89
+ box(x-60,y-32,120,71,P)
+ txt(talentData[index][0],x,y-9,17)
+ txt(r.lv[index]+' / '+trainingCosts[j].length,x,y+17,15,D)
+ }
+ })
+ }
+ }
+ if(tideSaveError)txt('浏览器未保存，纪录仅在本次有效',225,700,15)
+ if(tideFrom==='lose')btn(80,718,290,56,'再战无尽',beginTide,true,20)
+ else if(open)btn(80,718,290,56,'开始无尽挑战',beginTide,true,20)
+ else btn(80,718,290,56,'前往'+chapter(cleared),continueRun,true,20)
+}
+
 function home(){
 
  c.drawImage(cover,0,0,450,800);soundButton(307,15);musicButton(374,15)
@@ -1873,7 +2002,10 @@ function home(){
  brush(103,640,244,59);txt(cleared===scrolls.length?'再 开 一 卷':cleared?'续战 · '+scrolls[cleared][0]:'开 卷 迎 敌',225,669,25,P)
  hit(90,625,270,90,continueRun)
  btn(24,729,143,48,'异兽录 '+seen.size+'/16',book, false,16);btn(177,729,96,48,'墨谱',()=>guide())
- box(283,729,143,48,P);txt(cleared===scrolls.length?'八关全破':chapter(cleared)+' / 共八关',354,753,15)
+ btn(283,729,143,48,'',showTide,endlessOpen())
+ let f=endlessOpen()?P:K
+ txt('无尽模式',354,744,16,f)
+ txt(endlessOpen()?'最高 '+(tideRecord?.wave||0)+' 波':'八关解锁 · '+soul.clears+'/8',354,764,13,f)
 }
 function heading(title){
  c.drawImage(paper,0,0,450,800)
@@ -2026,7 +2158,7 @@ function reward(){
  box(22,96,406,616,P,3);box(29,103,392,602,null,1)
  txt('择 一 墨 宝',225,149,31)
  txt('第 '+g.wave+' 波守毕   ·   金币 +30   ·   连携 '+g.combos+' 次',225,185,16)
- txt(g.unlock||('本关墨魂 +'+g.souls+'   ·   '+keepers[g.hero][0]+'守卷'),225,208,15)
+ txt(g.endless?(tideSaveError?'纪录暂未写入本机':g.brokeRecord?'新纪录 · 最佳阵容已保存':'历史最高 '+tideRecord.wave+' 波'):g.unlock||('本关墨魂 +'+g.souls+'   ·   '+keepers[g.hero][0]+'守卷'),225,208,15)
  txt(g.newAwards.length?'成就达成 · '+g.newAwards[0]+(g.newAwards.length>1?' 等 '+g.newAwards.length+' 项':''):'本波墨魂 +2 · 已自动入账',225,686,14,D)
  g.choices.forEach((id,i)=>{
  let y=226+i*119,q=rank(id),[name,desc,apply,k]=gifts[id]
@@ -2046,8 +2178,8 @@ function reward(){
 function hud(){
  const preparing=mode==='ready'||['pause','branch','confirm','pick'].includes(mode)&&resume==='ready'
  seed=44
- txt(chapter(stage),61,20,14);txt(scrolls[stage][0],61,42,21)
- txt(Math.min(8,g.wave+(preparing?1:0))+' / 8 波',149,33,17)
+ txt(g.endless?'无尽模式':chapter(stage),61,20,14);txt(scrolls[stage][0],61,42,21)
+ txt(g.endless?'第 '+(g.wave+Number(preparing))+' 波':Math.min(8,g.wave+Number(preparing))+' / 8 波',149,33,17)
  soundButton(196,12);musicButton(258,12)
  btn(320,12,51,42,speed+'×',()=>speed=3-speed)
  btn(376,12,57,42,'Ⅱ',pause,true,20)
@@ -2064,14 +2196,14 @@ function hud(){
  if(g.boss?.hp>0&&!preparing&&sel<0)bossBar(g.boss)
  else{
  if(preparing&&sel<0){
- txt(themes[stage]+' · '+beasts[rulers[stage]][0],119,669,15)
- txt(terrainNotes[stage],119,690,14)
+ txt(g.endless?'第 '+(Math.floor(g.wave/4)*4+4)+' 波 · '+beasts[rulers[rulerIndex(g.wave+1)]][0]:themes[stage]+' · '+beasts[rulers[stage]][0],119,669,15)
+ txt(g.endless?'最高 '+(tideRecord?.wave||0)+' 波'+(g.wave>=20?' · 持续伤害抵抗 '+Math.round(Math.min(.85,(g.wave-19)*.025)*100)+'%':''):terrainNotes[stage],119,690,14)
  }else txt(sel<0?(preparing?'点塔牌布防':'点画符 · 横竖圈叉或长按'):(types[sel]+'塔 · '+['速射','范围伤害','减速','连锁','持续伤害','重型爆破','群切'][sel]+' · '+(1/stats({k:sel,lv:1,path:0}).gap).toFixed(2)+' 次/秒'),117,680,15)
- if(preparing)btn(239,661,196,39,(g.wave+1)%4?'迎战  →':beasts[rulers[stage]][0]+' 来袭  →',wave,true)
+ if(preparing)btn(239,661,196,39,(g.wave+1)%4?'迎战  →':beasts[rulers[rulerIndex(g.wave+1)]][0]+' 来袭  →',wave,true)
  else txt('余敌  '+(g.left+g.foes.length)+'   ·   '+(misty()?'起雾 · 射程缩短':'守住墨核'),336,681,15)
  }
  for(let i=0;i<7;i++){
- let x=5+i*49,lock=i===3&&best<4
+ let x=5+i*49,lock=i===3&&best<4&&!endlessOpen()
  box(x,708,45,78,P,i===sel?4:1.4)
  local(x+22,730,.68,()=>tower(i,P))
  txt(types[i],x+22,754,15)
@@ -2099,18 +2231,20 @@ function overlay(){
  }else if(mode==='win'){
  let final=cleared===scrolls.length
  txt(chapter(stage)+' · '+scrolls[stage][0]+'   八波守毕',225,294,20)
- txt(final?'守住八关共六十四波':('下一关 · '+scrolls[cleared][0]),225,333,19)
+ txt(final?'八关全破 · 无尽模式已解锁':('下一关 · '+scrolls[cleared][0]),225,333,19)
  txt('本关墨魂 +'+g.souls+(g.firstWin?'（含首通 25）':'')+'  ·  成就 '+g.medals.length,225,365,16)
- btn(92,391,266,47,'守卷堂 · 墨魂 '+soul.balance,()=>soulTab(1))
+ if(final)btn(92,391,266,47,'进入无尽模式',showTide)
+ else btn(92,391,266,47,'守卷堂 · 墨魂 '+soul.balance,()=>soulTab(1))
  btn(91,453,268,59,final?'再开一卷':'进入'+chapter(cleared)+'  →',continueRun,true,20)
  btn(91,533,268,54,'返回封面',()=>{clear();mode='home'})
  }else{
  let paused=mode==='pause'
- txt(chapter(stage)+' · '+scrolls[stage][0]+(paused?'   '+keepers[g.hero][0]:'   守住 '+(g.wave-1)+' 波'),225,291,20)
+ txt((g.endless?'无尽墨潮':chapter(stage)+' · '+scrolls[stage][0])+(paused?'   '+keepers[g.hero][0]:'   守住 '+(g.wave-1)+' 波'),225,291,20)
  if(!paused){
  txt('击杀 '+g.slain+'   ·   墨魂 +'+g.souls+'   ·   新成就 '+g.medals.length,225,333,17)
- txt(g.medals.length?'达成「'+g.medals.at(-1)+'」':'本关获得的墨魂已保留',225,369,16,D)
- btn(96,394,258,52,'守卷堂 · 墨魂 '+soul.balance,()=>soulTab(1))
+ txt(g.endless?'历史最高 '+(tideRecord?.wave||0)+' 波':g.medals.length?'达成「'+g.medals.at(-1)+'」':'本关获得的墨魂已保留',225,369,16,D)
+ if(g.endless)btn(96,394,258,52,'查看最佳阵容',showTide)
+ else btn(96,394,258,52,'守卷堂 · 墨魂 '+soul.balance,()=>soulTab(1))
  }
  if(paused){
  noticeButton(19,12)
@@ -2118,13 +2252,14 @@ function overlay(){
  ;[['shake','震动'],['numbers','数字'],['light','精简']].forEach(([key,name],i)=>{
  btn(66+i*108,313,102,39,name+(prefs[key]?'开':'关'),()=>switchView(key),prefs[key],15)
  })
- soundButton(196,12);musicButton(258,12);btn(66,362,157,42,'墨宝 '+g.picked.length+' / 7',()=>mode='bag');btn(230,362,154,42,'查阅墨谱',()=>guide());btn(96,416,123,42,'继续',()=>mode=resume,true);btn(230,416,124,42,'异兽录',book)}
- btn(96,465,258,52,'重试本关',start,!paused)
+ soundButton(196,12);musicButton(258,12);btn(66,362,157,42,'墨宝 '+g.picked.length+(g.endless?'':' / 7'),()=>{treasurePage=0;mode='bag'});btn(230,362,154,42,'查阅墨谱',()=>guide());btn(96,416,123,42,'继续',()=>mode=resume,true);btn(230,416,124,42,'异兽录',book)}
+ btn(96,465,258,52,g.endless?'重开无尽':'重试本关',g.endless?beginTide:start,!paused)
  btn(96,535,258,52,'返回封面',()=>{clear();mode='home'})
  }
 }
 function draw(time){
  scoreMix();painted=mode;buttons=[];seed=78
+ if(mode==='tide')return tideHall()
  if(mode==='training')return training()
  if(mode==='news')return notices()
  if(mode==='guide')return manual()
@@ -2132,12 +2267,7 @@ function draw(time){
  if(mode==='book')return catalogue()
  if(mode==='bag'){
  back='pause';heading('本 局 墨 宝')
- if(!g.picked.length)txt('守住第一波后，可选取墨宝',225,360,20)
- g.picked.forEach((id,i)=>{
- let y=125+i*91
- box(29,y,392,75,P)
- txt(gifts[id][0],105,y+37,21,id===7?A:K);txt(gifts[id][1],285,y+37,14)
- })
+ pageOfGifts(g.picked,130,8)
  return
  }
  c.drawImage(paper,0,0,450,800);battle(g.clock);hud()
