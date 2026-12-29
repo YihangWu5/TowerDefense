@@ -236,23 +236,26 @@ const beasts=[
  ['墨鬼',1,1,1,'随潮成群行进','用火塔或炮塔覆盖弯道'],
  ['疾鸦',.68,1.66,1,'快速穿过火力空隙','冰塔减速，配合连弩'],
  ['铁面',2,.72,2,'厚甲抵消 20% 直接伤害','持续毒伤可穿透护甲'],
- ['山君',7,.64,6,'第四波首领，步缓血厚','集中过路火力，保留泼墨'],
+ ['山君',7,.64,6,'守关首领，步缓血厚','集中过路火力，保留泼墨'],
  ['纸盾',1,.96,1,'抵挡前两次直接攻击','用速射弩先破盾'],
  ['药灵',1.12,.9,1,'每两秒为邻敌回复 6% 生命','用范围火力尽早击杀'],
  ['跳魇',.9,1.05,1,'每三秒向前跃进一格','在落点附近部署重炮'],
  ['缚骨',1.55,.94,2,'不受减速影响，仍可冻结','优先使用毒塔或重弩'],
  ['双生',1.1,.86,2,'死亡后裂成两只小墨鬼','预留连锁或范围攻击'],
- ['潮主',9,.61,8,'终波首领，每五秒重生护盾','连弩破盾，毒塔持续削血']]
+ ['潮主',9,.61,8,'第四关终波，每五秒重生护盾','连弩破盾，毒塔持续削血']]
 let seen=new Set(),page=0,back
 try{seen=new Set(JSON.parse(localStorage.getItem('mochao.seen')||'[]'))}catch{}
 function monster(k,hp,d=0,small=false){
  if(!seen.has(k)){seen.add(k);try{localStorage.setItem('mochao.seen',JSON.stringify([...seen]))}catch{}}
  return {...pos(d),d,k,hp,max:hp,small,v:(1.03+g.wave*.055)*(1+stage*.04)*beasts[k][2],cold:0,flash:0,age:0,shield:k===4||k===9?2:0,freeze:0,mark:0,burn:0,poison:0}
 }
+// 首次出场关卡从零计，图鉴收藏与本局刷怪规则互相独立
+const debut=[0,0,0,0,1,1,2,2,3,3]
 function spawn(){
- let w=g.wave,n=--g.left,deck=[[0],[0,1,0],[2,1,0,4],[4,0,2,1],[5,0,2,6,1],[6,7,1,4,5],[8,0,4,7,6,2],[7,5,8,2,1,6,4]][w-1]
- let k=n===0&&w%4===0?(w===4?3:9):deck[n%deck.length]
- g.foes.push(monster(k,Math.round([32,36,38,48][stage]*1.61**(w-1)*beasts[k][1])))
+ let w=g.wave,n=--g.left,deck=[[0],[0,1,0],[2,1,0,4],[4,0,2,1],[5,0,2,6,1],[6,7,1,4,5],[8,0,4,7,6,2],[7,5,8,2,1,6,4]][w-1].filter(id=>debut[id]<=stage)
+ if(stage===0&&w>=3)deck=w<5?[0,1,0,2,0,0]:w<7?[1,1,0,0,2,0]:[0,1,0,2,0,1]
+ let k=n===0&&w%4===0?(w===8&&stage===3?9:3):deck[n%deck.length]
+ g.foes.push(monster(k,Math.round([32,38,40,48][stage]*1.61**(w-1)*beasts[k][1])))
  g.delay=.94-w*.045-stage*.025
 }
 // 塔与攻击
@@ -263,13 +266,15 @@ function stats(t){
  gap:[.52,1.38,.81,1.12,.87,2.1,.89][k]/g.rate*(a&&!k?.46:1),
  radius:k===5?(a?105:72):(b?118:83)+(has(4)?40:0),slow:a?.19:.5,chain:(a?5:3)+(has(9)?3:0)}
 }
+// 射速按游戏时间计算，包含分支和墨宝加成，不受播放倍速影响
+function rateText(s){return '射速 '+(1/s.gap).toFixed(2)+' 次/秒'}
 function buy(v,fn){
  if(g.cash<v)return say('金币不足')
  g.cash-=v;fn()
 }
 function place(p){
  let t=g.towers.find(t=>t.pad===p)
- if(t){clear();focus=t;return}
+ if(t){let same=focus===t;clear();if(!same)focus=t;return}
  if(sel<0)return say('先点下方塔牌，再点空地')
  buy(cost[sel],()=>{g.towers.push({...p,pad:p,k:sel,count:0,path:0,lv:1,cd:0,paid:cost[sel]});clear()})
 }
@@ -373,7 +378,7 @@ function update(dt){
  for(let t of g.towers)if((t.cd-=dt)<=0){
  let s=stats(t),targets=g.foes.filter(e=>e.hp>0&&dist(e,t)<s.range),e=t.k===4?targets.find(b=>b.poison<=0)||targets[0]:targets[0]
  if(!e)continue
- t.cd=s.gap
+ t.cd=s.gap+Math.max(t.cd,-dt)
  let third=++t.count%3===0,o={t,s,e,x:t.x,y:t.y-14,third,age:0}
  if(!t.k&&third&&has(1))for(let i=1;i<3;i++)g.shots.push({...o,e:targets[i]||e,y:o.y+i*7})
  if(t.k===3){fx(o,3,0,e);impact(o)}else g.shots.push(o)
@@ -536,8 +541,78 @@ function btn(x,y,w,h,t,fn,dark=false,z=17){
  box(x,y,w,h,dark?K:P);txt(t,x+w/2,y+h/2,z,dark?P:K)
  hit(x,y,w,h,fn)
 }
+// 原创配乐「渡墨」：每小节八个八分音符，十六小节。音尾和回声跨越循环边界。
+let musicOn=true,audioCtx,musicNode,musicGain
+try{musicOn=localStorage.getItem('mochao.music')!=='off'}catch{}
+function compose(ac){
+ const hz=24000,step=9000,length=128*step
+ const buffer=ac.createBuffer(1,length,hz),out=buffer.getChannelData(0)
+ // 预计算正弦表，叠加不同泛音模拟拨弦、箫与低鼓
+ const table=Float32Array.from({length:4096},(_,i)=>sin(i*pi/2048))
+ function note(at,key,beats,vol,voice=0){
+ const count=Math.round(beats*step),start=Math.round(at*step)
+ let rate=4096*440*2**((key-69)/12)/hz,phase=0,amp=vol
+ let fade=Math.exp(-(voice===1?1:voice===2?7:4.6)/count)
+ let attack=voice===1?3600:voice===2?80:150
+ for(let i=0;i<count;i++){
+ let v
+ if(voice===1){
+ phase+=rate*(1+.003*table[(i*.84)&4095])
+ v=table[phase&4095]+.12*table[(phase*2)&4095]
+ }else{
+ phase+=rate
+ if(voice===2){v=table[phase&4095];rate+=(9-rate)*.00095}
+ else v=table[phase&4095]+.37*table[(phase*2.002)&4095]+.14*table[(phase*3.01)&4095]
+ }
+ out[(start+i)%length]+=amp*v*Math.min(1,i/attack,(count-i)/(voice===1?5500:600))
+ amp*=fade
+ }
+ }
+ const roots=[38,36,33,38,41,36,43,33,38,41,36,43,34,36,33,38]
+ const strings=[[62,69,65],[60,67,62],[57,64,69],[62,65,69],[65,72,69],[60,67,64],[67,74,69],[57,64,60],
+ [62,69,74],[65,69,72],[60,67,72],[67,74,72],[58,65,69],[60,67,62],[57,64,69],[62,69,65]]
+ for(let m=0;m<16;m++){
+ let a=m*8,[u,v,w]=strings[m]
+ note(a,roots[m],9,.22);note(a,45,2,.17,2)
+ note(a+.06,u,5,.155);note(a+2,v,4,.10)
+ note(a+(m%2?5:4),w,5,.125)
+ if(m%4!==3)note(a+6.5,v-12,4,.095)
+ if(m>=4&&m<15)note(a+5,43,1.5,.09,2)
+ }
+ for(let [a,key,d] of [[4,69,3],[7,72,1],[8,74,5],[14,72,2],[16,69,4],[21,65,2],[23,67,1],[24,62,6],
+ [39,67,1],[40,72,3],[44,69,2],[46,67,2],[48,74,4],[53,72,2],[56,69,5],
+ [64,74,3],[67,77,2],[70,76,2],[72,72,5],[79,69,1],[80,67,4],[85,64,2],[88,67,5],
+ [97,65,4],[102,69,2],[104,67,3],[108,62,2],[110,64,2],[112,69,4],[117,65,2],[120,62,6]])
+ note(a,key,d,.145,1)
+ let dry=out.slice()
+ for(let i=0;i<length;i++)out[i]+=.21*dry[(i+length-13500)%length]+.095*dry[(i+length-27000)%length]
+ return buffer
+}
+function syncMusic(){
+ try{
+ if(!musicOn||document.hidden){
+ if(audioCtx)audioCtx.suspend().catch(()=>{})
+ return
+ }
+ if(!audioCtx){
+ audioCtx=new (window.AudioContext||window.webkitAudioContext)()
+ musicGain=audioCtx.createGain();musicGain.gain.value=.32;musicGain.connect(audioCtx.destination)
+ musicNode=audioCtx.createBufferSource()
+ musicNode.buffer=compose(audioCtx);musicNode.loop=true
+ musicNode.connect(musicGain);musicNode.start()
+ }
+ if(audioCtx.state!=='running')audioCtx.resume().catch(()=>{})
+ }catch{musicOn=false}
+}
+function musicButton(x,y){
+ btn(x,y,57,42,musicOn?'音乐开':'音乐关',()=>{
+ musicOn=!musicOn
+ try{localStorage.setItem('mochao.music',musicOn?'on':'off')}catch{}
+ },false,15)
+}
 function home(){
- c.drawImage(cover,0,0,450,800)
+
+ c.drawImage(cover,0,0,450,800);musicButton(374,15)
  box(92,627,266,87,P,2)
  brush(103,640,244,59);txt(cleared===4?'再 开 一 卷':cleared?'续战 · '+scrolls[cleared][0]:'开 卷 迎 敌',225,669,25,P)
  hit(90,625,270,90,continueRun)
@@ -556,7 +631,7 @@ function catalogue(){
  for(let i=0;i<5;i++){
  let k=page*5+i,y=156+i*107,[name,hp,v,loss,desc,tip]=beasts[k]
  box(20,y,410,98,P,1.4)
- if(!seen.has(k)){txt('？',68,y+48,31,G);txt('未曾遇见',246,y+50,19,G);continue}
+ if(!seen.has(k)){txt('？',68,y+48,31,G);txt('未曾遇见 · '+chapter(debut[k])+'登场',246,y+50,17,G);continue}
  enemy({x:69,y:y+55,k,d:0},0,true)
  txt(name,141,y+22,21);txt('血量 ×'+hp+'   速度 ×'+v+'   扣 '+loss,295,y+23,14)
  txt(desc,263,y+50,16);txt(tip,263,y+76,15,D)
@@ -570,6 +645,7 @@ function hud(){
  seed=44
  txt(chapter(stage),61,20,14);txt(scrolls[stage][0],61,42,21)
  txt('第 '+(g.wave+(mode==='ready'?1:0))+' / 8 波',187,33,19)
+ musicButton(238,12)
  btn(305,12,57,42,speed+'×',()=>speed=3-speed)
  btn(374,12,58,42,'Ⅱ',pause,true,20)
  for(let [i,t,v,m] of [[0,'墨核',g.hp,15],[1,'能量',g.mana,100],[2,'金币',g.cash,0]]){
@@ -581,14 +657,16 @@ function hud(){
  for(let p of pads)hit(p.x-31,p.y-31,62,62,()=>place(p))
  if(focus){
  let t=focus,s=stats(t),v=30*t.lv+20,refund=Math.floor(t.paid*.7)
- txt(types[t.k]+'塔 '+t.lv+'级 · '+(t.path?branches[t.k][t.path-1]:'未分支')+'   攻击 '+Math.round(s.damage)+'   射程 '+s.range,197,678,16)
+ txt(types[t.k]+'塔 '+t.lv+'级 · '+(t.path?branches[t.k][t.path-1]:'未分支'),93,678,16)
+ txt('攻击 '+Math.round(s.damage)+'   射程 '+s.range,276,668,15)
+ txt(rateText(s),276,688,15)
  btn(389,660,45,36,'×',clear)
  btn(15,703,126,76,t.lv===3?'已满级':'升级 '+v,()=>{if(t.lv<3)buy(v,()=>{t.lv++;t.paid+=v})},true)
  if(!t.path)btn(151,703,145,76,'分支 60',()=>{resume=mode;mode='branch'})
  else txt(['甲','乙'][t.path-1]+' · '+branches[t.k][t.path-1],224,741,19)
  btn(306,703,129,76,'出售 +'+refund,()=>{g.cash+=refund;g.towers.splice(g.towers.indexOf(t),1);clear()})
  }else{
- txt(sel<0?(mode==='ready'?'点塔牌 → 点空地布防':'点击已建塔可强化'):(types[sel]+'塔 · '+['速射','范围伤害','减速','连锁','持续伤害','重型爆破','群切'][sel]+' · 点空地'),117,680,15)
+ txt(sel<0?(mode==='ready'?'点塔牌 → 点空地布防':'点击已建塔可强化'):(types[sel]+'塔 · '+['速射','范围伤害','减速','连锁','持续伤害','重型爆破','群切'][sel]+' · '+(1/stats({k:sel,lv:1,path:0}).gap).toFixed(2)+' 次/秒'),117,680,15)
  if(mode==='ready')btn(239,661,196,39,(g.wave+1)%4?'迎战  →':'首领来袭  →',wave,true)
  else txt('余敌  '+(g.left+g.foes.length)+'   ·   守住墨核',336,681,15)
  for(let i=0;i<7;i++){
@@ -635,7 +713,7 @@ function overlay(){
  let paused=mode==='pause'
  txt(chapter(stage)+' · '+scrolls[stage][0]+(paused?'   共八波':'   守住 '+(g.wave-1)+' 波'),225,291,20)
  txt(paused?'泼墨消耗 60 能量，全屏伤害并减速':best>=4?'雷塔已解锁 · 初始金币 +20':best>=2?'初始金币 +20 · 四波解锁雷塔':'守过两波可增加初始金币',225,335,16)
- if(paused){btn(95,362,260,42,'本局墨宝 · '+g.picked.length+' / 7',()=>mode='bag');btn(96,416,123,42,'继续',()=>mode=resume,true);btn(230,416,124,42,'异兽录',book)}
+ if(paused){musicButton(238,12);btn(95,362,260,42,'本局墨宝 · '+g.picked.length+' / 7',()=>mode='bag');btn(96,416,123,42,'继续',()=>mode=resume,true);btn(230,416,124,42,'异兽录',book)}
  btn(96,465,258,52,'重试本关',start,!paused)
  btn(96,535,258,52,'返回封面',()=>{clear();mode='home'})
  }
@@ -667,9 +745,10 @@ canvas.onpointerdown=e=>{
  if(!e.isPrimary||e.button!==0)return
  let b=target(e)
  if(b){timer=0;b.fn()}else if(['ready','fight'].includes(mode))clear()
+ syncMusic()
  draw(performance.now()/1000)
 }
-document.onvisibilitychange=()=>{if(document.hidden&&mode==='fight'){pause();draw(last/1000)}}
+document.onvisibilitychange=()=>{if(audioCtx)syncMusic();if(document.hidden&&mode==='fight'){pause();draw(last/1000)}}
 let last=0,painted=""
 function frame(now){
  let dt=Math.min(.08,(now-last)/1000);last=now
