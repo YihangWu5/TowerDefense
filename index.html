@@ -83,36 +83,121 @@ function pine(x,y,s){
  }
  })
 }
-const cover=layer(()=>{
+// 燕归 · 封面各景深的版画只刻一次，透明层按实际高度裁切。
+function coverPlate(top,height,key,paint){
+ const plate=document.createElement('canvas'),prior=c
+ plate.width=900;plate.height=height*2
+ c=plate.getContext('2d')
+ try{
+ c.scale(2,2);c.translate(0,-top)
+ printBlock(key,paint)
+ }finally{c=prior}
+ return (dx=0,dy=0)=>c.drawImage(plate,dx,top+dy,450,height)
+}
+function peak(x,y,w,h,f,shade){
+ local(x,y,1,()=>{
+ let p=[-w,h]
+ for(let i=-24;i<=24;i++){
+ let q=Math.abs(i/24),v=h*(q**.86+.047*sin(i*.63)+.03*sin(i*1.8))+j(3)
+ p.push(i*w/24,v)
+ }
+ p.push(w,h+17,-w,h+17)
+ poly(p,f,.8,shade,1.2)
+ c.save();path(p);c.clip()
+ for(let i=0;i<105;i++){
+ let u=j(w),v=Math.abs(u/w)*h+j(14),a=u<0?-1:1
+ line([u,v,u+a*4,v+12,u+a*2,v+19,u+a*18,v+36,u+a*26,v+70],r()*1.35+.35,i%5?shade:P,1.6)
+ if(i%3===0)for(let k=0;k<7;k++)dot(u+j(6),v+j(7),r()*1.35,shade)
+ }
+ c.restore()
+ })
+}
+const coverSky=coverPlate(0,800,615,()=>{
  c.drawImage(paper,0,0,450,800)
- for(let y=272;y<458;y+=4)for(let x=186;x<380;x+=4)if(Math.hypot(x-279,y-364)<93)dot(x,y,1.6-(y-272)/230,M)
- for(let k=0;k<4;k++){
- let base=400+55*k,p=[-8,700],f=[L,M,G,D][k]
- for(let x=-8;x<470;x+=4){
- let y=base+sin(x/47+k*4)*43+sin(x/19)*9+j(6)
- p.push(x,y)
+ // 网点落日与远山
+ for(let y=268;y<449;y+=3.5)for(let x=148;x<335;x+=3.5){
+ let d=Math.hypot(x-240,y-357)
+ if(d<87)dot(x,y,1.46-(y-268)*.004+j(.08),M)
  }
- poly([...p,470,700],f,1,f)
- for(let i=2;i<p.length;i+=2){
- let x=p[i],y=p[i+1];line([x,y,x-12,y+12,x-25,y+50+r()*62],r()*2,k>1?K:G,2)
- for(let v=0;v<14;v++)dot(x+j(3),y+j(15),r(),f)
+ for(let h=0;h<7;h++){
+ let y=297+h*16+j(4),x=156+j(27)
+ line([x,y,x+24,y+1,x+90+r()*58,y],r()*2.4,P)
  }
- for(let i=0;i<70;i++){let x=r()*450,y=base+25+r()*50;line([x,y,x+r()*145,y],r()*3,P)}
+ wash(.63,()=>{
+ peak(110,350,86,81,L,M);peak(228,320,104,109,L,M)
+ peak(403,303,122,120,L,M)
+ })
+ peak(170,359,103,70,L,G)
+ peak(17,316,120,116,M,G)
+ peak(296,365,91,69,M,G)
+ for(let i=0;i<110;i++){
+ let x=r()*450,y=391+r()*38
+ line([x,y,x+r()*112,y+j(.8)],.45+r()*2,P)
  }
- pagoda(335,465,1.04,5)
- poly([190,677,253,523,231,493,288,460,367,450,460,393,460,700],K)
- for(let i=0;i<170;i++){
- let x=242+r()*220,y=495-(x-240)*.38+j(10)
- line([x,y,x+5,y+17,x-11,y+30,x-26,y+60+r()*105],r()*1.7,i%4?G:P,2)
+ rect(0,426,450,119,P)
+ for(let i=0;i<278;i++){
+ let x=r()*420,y=426+r()*87
+ line([x,y,x+r()*31,y+j(.65)],r()+.35,i%4?L:M,.32)
  }
- pine(404,448,1.23);pine(275,477,.63);pine(36,535,1.85)
- for(let i=0;i<11;i++){
- let x=46+r()*168,y=272+r()*91,s=r()*1+.4
- local(x,y,s,()=>poly([-12,-4,-5,-4,0,0,6,-6,12,-7,5,-3,0,4,-6,-2],K),j(.4))
+ for(let i=0;i<58;i++){
+ let x=240+j(35),y=429+i*1.25
+ line([x,y,x+12+r()*22,y],1.5,W)
  }
- // 卷浪的弧线用密集折笔刻出
- for(let [x,y,s] of [[130,555,1.15],[348,608,.84],[60,650,.74],[241,688,.95],[395,738,.85],[78,774,1.3]]){
- local(x,y,s,()=>{
+ // 远处临水的小塔与洲渚
+ wash(.78,()=>{
+ pagoda(126,423,.34,3)
+ for(let i=0;i<8;i++)pine(60+i*10,424,.19+r()*.24)
+ poly([40,426,92,419,124,420,157,424,182,427],D,1)
+ })
+ for(let i=0;i<134;i++){
+ let x=48+r()*348,y=77+r()*143
+ dot(x,y,r()**6*2.8+.14,i%4?D:G)
+ }
+ local(214,143,1,()=>{
+ c.transform(1,0,-.09,1,0,0)
+ for(let i=0;i<6;i++)txt('墨潮',j(.85),j(.85),146,K,900)
+ },-.07)
+ // 沿笔锋的细短飞白
+ wash(.68,()=>{
+ for(let i=0;i<122;i++){
+ let x=87+r()*263,y=92+r()*115
+ line([x,y,x+r()*6,y-1],.3+r()*.64,P,.2)
+ }
+ })
+ stamp(391,170,'守卷')
+ for(let s of [-1,1])local(225,242,1,()=>{
+ c.scale(s,1);line([88,0,148,0],1.45)
+ poly([83,0,88,-3,93,0,88,3],K)
+ })
+ txt('水 墨  ·  塔 防 录',225,243,19)
+})
+const coverCliffs=coverPlate(265,396,411,()=>{
+ // 突出右侧近塔，左松斜探江面
+ pagoda(341,447,.98,5)
+ pine(416,435,1.24);pine(293,449,.66)
+ let right=[220,540,246,487,235,479,272,458,310,452,337,439,364,445,407,413,453,395,460,650,190,650]
+ let left=[-5,418,32,430,50,447,85,451,102,465,97,470,128,481,138,524,-5,570]
+ for(let bank of [right,left]){
+ poly(bank,K,2.8,K,2)
+ c.save();path(bank);c.clip()
+ for(let i=0;i<175;i++){
+ let x=bank===right?228+r()*250:r()*133,y=bank===right?492-(x-239)*.39:416+x*.42
+ line([x,y-9,x-5,y+12,x+1,y+21,x-11,y+67,x-14,y+102],r()*1.55,i%4?G:P,2.2)
+ }
+ c.restore()
+ }
+ local(24,443,1,()=>pine(0,0,1.27),.26)
+ pine(80,465,.58);pine(265,472,.4)
+ for(let i=0;i<70;i++){
+ let x=253+r()*190,y=477-(x-237)*.36
+ line([x,y,x+3,y-r()*10],1.45,K)
+ }
+ for(let x of [16,48,410,429])pine(x,553,.7)
+})
+
+function wavePrint(rows,top,key){
+ return coverPlate(top,800-top,key,()=>{
+ for(let [x,y,s] of rows)local(x,y,s,()=>{
  let wave=t=>[t<0?-55+t*100:-55*cos(t),t<0? -t*43:-55*sin(t)]
  let p=[-320,180,-320,113]
  for(let t=-2.6;t<3.8;t+=.07)p.push(...wave(t))
@@ -123,17 +208,98 @@ const cover=layer(()=>{
  line(p,r()*2,i%3?P:G)
  }
  for(let i=0;i<130;i++){let [a,b]=wave(r()*3.6);dot(a+j(10),b+j(10),r()*5,P);dot(a+j(22),b+j(21),r()*1.6,K)}
+
+ })
+ })
+}
+const backSurf=wavePrint([[108,553,1.04],[388,574,.9],[62,675,1.1],[299,696,1.12]],459,842)
+const frontSurf=wavePrint([[33,646,.97],[393,674,.93],[157,740,1.07],[376,792,1.1],[50,811,1.35]],558,319)
+// 燕子按远近分群。椭圆航线的切线控制俯仰和朝向；肩、腕、翼尖不同步。
+const quietCover=window.matchMedia('(prefers-reduced-motion: reduce)')
+let coverTime=0,lastCover=0
+quietCover.addEventListener?.('change',()=>{if(mode==='home')painted=''})
+function swallow(t,i,near){
+ let a=t*(near?.49:.32)+[3.58,3.92,4.24,4.61,5.30,5.71,6.04,2.54,1.94][i]
+ let turn=cos(a),depth=(1+turn)/2
+ let x=(near?215:204)+sin(a)*(near?156+i*2:142+i*5)
+ let y=(near?320:293)+turn*(near?30:14)+sin(2*a+i*2.3)*10+sin(t*1.5+i)*5
+ let size=(near?.92:.52)*(.7+depth*.54)*(1+i%3*.1)
+ let wingBeat=t*(18+sin(i)*2)+i*3.5
+ let pulse=Math.min(1,Math.max(0,.42+sin(t*2.15+i*.93)*1.45))
+ let flap=.55+pulse*(sin(wingBeat)*.87-.27)
+ let bend=.55+pulse*(sin(wingBeat-.83)*.87-.27)
+ let heading=turn>=0?1:-1,side=Math.abs(turn)
+ let bank=-sin(a)*.46+sin(t*1.7+i)*.13
+ let f=near?K:D
+ local(x,y+flap*size,size,()=>{
+ c.scale(heading,1)
+ // 转弯时两翼展开到水平方向，侧飞时露出剪尾
+ let fore=side*8,tail=-side*16
+ for(let h of [-1,1]){
+ let reach=h*(1-side)*16-8*side
+ let spread=h===-1?1:1-.28*side
+ let wrist=-spread*(4+flap*5),tip=-spread*(3+flap*5+bend*8)
+ let u=reach*.46+h*4*side
+ let z=reach+h*6,m=(u+z)/2
+ poly([2,0,u+2,wrist,m+1,(tip+wrist)*.5-1,z,tip,m-1,(tip+wrist)*.5+1,u-2,wrist+3,-3,1],f,.68,f,.09)
+ }
+ poly([fore+side*3,-.6,fore-1,-1.4,fore-3,-2.5,0,-2,-4,0,tail-1,-3,tail*.52,1,tail,6,-3,2,2,2.6,fore,.8],f,.7,f,.07)
+ if(near&&side>.4)line([fore-1,1,2,2,-1,1.5],.8,P,.08)
+ },bank*heading)
+}
+function coverMist(t){
+ for(let i=0;i<8;i++){
+ seed=731+13*i
+ let x=((t*(4+i%3)+i*157)%696)-160,y=345+i*12+sin(t*.42+i)*2
+ wash(.42,()=>{
+ for(let n=0;n<4;n++)line([x-n*6,y+n*2,x+45,y-2+n*2,x+103,y+n*2,x+146-n*18,y+n*2],1+n*.38,P,.47)
  })
  }
- for(let i=0;i<120;i++){let x=50+r()*338;dot(x,82+r()*132,r()**4*3)}
- local(215,142,1,()=>{
- c.transform(1,0,-.09,1,0,0)
- for(let i=0;i<6;i++)txt('墨潮',j(1),j(1),146,K,900)
- },-.07)
- stamp(393,175,'守卷')
- line([87,243,140,243],1.5);line([310,243,363,243],1.5)
- txt('水 墨  ·  塔 防 录',225,243,19)
-})
+}
+// 帆影在水面留白里往返，波光与舟身相位相反。
+function riverScene(t){
+ let x=183+sin(t*.18)*44,y=454+sin(t*1.6)*1.25
+ for(let n=0;n<42;n++){
+ let a=n*2.4+t*1.36,u=195+sin(n*17)*85+sin(a)*4,v=430+(n*17.7)%56
+ line([u,v,u+9+cos(a)*7,v],.86,n%4?M:W,.22)
+ }
+ for(let i=0;i<5;i++){
+ let q=(t*.33+i*.2)%1
+ wash(.71*(1-q),()=>waterOval(x,y+3+q*5,16+q*25,1+q*3,null,1,D))
+ }
+ for(let i=0;i<11;i++){
+ let w=7-i*.46+sin(i*3+t)
+ line([x-w+sin(i+t)*2,y+7+i*2,x+w,y+7+i*2],1.25,i%2?M:G)
+ }
+ printBlock(189,()=>local(x,y,.66,()=>reedBoat(0,0,1,true),sin(t*1.42)*.057))
+}
+function seaSpray(t,x,y,shift){
+ for(let i=0;i<19;i++){
+ let q=(t*(.38+i%5*.065)+i*.31+shift)%1
+ let u=x+sin(i*7)*19+(i%3-1)*q*23,v=y-4*q*(1-q)*(8+i%8*3)+q*13
+ wash(1-q,()=>dot(u,v,.75+i%4*.54,i%4?P:K))
+ }
+}
+function paintCover(){
+ const t=prefs.light||quietCover.matches?0:coverTime
+ coverSky()
+ printBlock(756,()=>{
+ coverMist(t)
+ for(let i=0;i<4;i++)printBlock(321+i,()=>swallow(t,i,false))
+ riverScene(t)
+ coverCliffs()
+ // 塔檐下的两只风铃
+ for(let side of [-1,1])local(341+side*39,425,1,()=>{
+ line([0,0,0,8],1);poly([-3,12,-2,7,2,7,3,12],K)
+ line([0,12,0,17],1.1);line([0,16,1,21],1.8)
+ },.29*sin(t*2.6+side*.4))
+ for(let i=4;i<9;i++)printBlock(621+i,()=>swallow(t,i,true))
+ backSurf(sin(t*.96)*6,sin(t*1.34)*3)
+ seaSpray(t,120,495,0);seaSpray(t,416,527,.2)
+ frontSurf(-sin(t*1.13)*7,cos(t*1.65)*4)
+ seaSpray(t,32,589,.63);seaSpray(t,409,621,.57)
+ })
+}
 // 状态管理与存档
 const types=['弩','火','冰','雷','毒','炮','风'],cost=[40,65,55,85,60,80,70],colors=[K,F,I,'#9966ff','#58bf48',K,'#10bba5']
 const branches=[['连弩','重矢'],['烈焰','扩散'],['极寒','碎冰'],['连锁','霹雳'],['蚀骨','剧毒'],['震地','重炮'],['回旋','裂风']]
@@ -225,22 +391,22 @@ const gifts=[
 ]
 // 专属墨宝按场上塔种抽取，同一专属只取一次
 const arts=[
- [['穿云','贯穿后方一敌，伤害 80%'],['追星','每三箭齐射三支'],['鹰眼','射程 +55，伤害 +20%']],
- [['余烬','爆炸附带两秒灼烧'],['焚野','爆炸半径 +40'],['引燃','对减速敌人伤害翻倍']],
- [['霜环','周围 80 范围同步减速'],['凝时','每三击冻结一秒'],['冰裂','对减速敌人造成三倍伤害']],
+ [['穿云','贯穿后方一敌，伤害 72%'],['追星','每三箭附射两支 72% 伤害的箭'],['鹰眼','射程 +55，伤害 +20%']],
+ [['余烬','强化基础灼烧，持续两秒'],['焚野','爆炸半径 +40'],['引燃','对减速敌人伤害翻倍']],
+ [['霜环','周围 80 范围同步减速'],['凝时','每三击冻结至多一秒'],['冰裂','对减速敌人造成三倍伤害']],
  [['奔雷','额外跳跃三个目标'],['雷印','命中使目标易伤 35%'],['孤霆','首个目标受双倍伤害']],
- [['瘴气','邻近敌人也会中毒'],['腐心','每秒额外损失 3% 生命上限'],['长恨','持续时间与毒伤各增 40%']],
- [['余震','半秒后再次轰击原地'],['破城','对重甲与首领伤害翻倍'],['飞砂','爆炸附带 60% 减速']],
- [['风眼','风刃额外切割两敌'],['逆流','每三击将敌人推退半格'],['风助','命中燃烧或中毒者伤害翻倍']]
+ [['瘴气','邻近敌人也会中毒'],['腐心','每秒追加至多 3% 生命上限'],['长恨','持续时间与毒伤各增 40%']],
+ [['余震','半秒后再次轰击原地'],['破城','对重甲与首领增伤 85%'],['飞砂','爆炸附带 60% 减速']],
+ [['风眼','风刃额外切割两敌'],['逆流','每三击击退敌人'],['风助','命中燃烧或中毒者伤害翻倍']]
 ]
 // 每塔原有三项 + 八项进阶技。专属技能按塔种和局部编号查询。
 const advanced=[
- [['折返','箭矢向邻敌弹射两次'],['狙击','远于 100 时伤害翻倍'],['破阵','一箭击碎全部护盾'],['御剑','每四射召三剑追击'],['斩首','生命低于三成时三倍伤害'],['万箭','每五射向射程内全敌放箭'],['暗弦','每次命中后追加半伤暗箭'],['破军','每四射蓄力暴击四倍']],
- [['业火','爆心留下持续灼烧的火池'],['焚心','燃烧伤害附加每秒 3% 血量'],['陨星','每五射追加两次天火'],['薪传','燃烧者死亡，向周围传火'],['火种','首个目标另受一倍直伤'],['火雨','每三射额外投射两颗小火球'],['九日','三座火塔在场时全图降火'],['爆燃','命中燃烧目标时伤害 +80%']],
- [['冻土','落点留下减速冰场'],['棱镜','同时射向额外两敌'],['霜刃','命中弹出三片碎冰'],['凌冬','每五射全场冻结 0.8 秒'],['脆骨','冰箭使敌人易伤 35%'],['霜葬','冰冻目标死亡时碎裂伤敌'],['凝露','每次冻结额外回复 3 能量'],['冰牢','每击定身 0.35 秒']],
- [['惊蛰','每跳一次增伤 25%'],['雷狱','电弧使敌人短暂停步'],['落雷','每四射轰击全场最强敌人'],['回响','电弧末端回击首个目标'],['引雷','跳跃范围增加 90'],['双极','每三射分出第二道雷链'],['天罚','雷击追加目标生命上限 3%'],['雷池','首个目标脚下形成雷池']],
- [['蚀甲','毒液破盾并令目标易伤'],['毒沼','毒弹落地留下持续毒沼'],['蛊爆','中毒者阵亡时爆开'],['叠瘴','重复施毒伤害叠加至三倍'],['汲取','毒杀恢复 6 能量'],['麻痹','毒弹使敌人减速 45%'],['千蛊','每四射给全场敌人施毒'],['催化','立即结算一次两秒毒伤']],
- [['震慑','爆炸使敌人晕眩半秒'],['子母','分裂三颗小型炸弹'],['开山','爆心 40 内伤害翻倍'],['震波','击退爆炸范围内的敌人'],['轰鸣','每三炮轰击最前方三敌'],['弹幕','每两炮追射一颗副炮弹'],['穿甲','炮击无视护盾和护甲'],['地裂','爆心留下持续伤害裂隙']],
+ [['折返','箭矢向邻敌弹射两次'],['狙击','远于 100 时伤害翻倍'],['破阵','一箭击碎全部护盾'],['御剑','每四射召三剑追击'],['斩首','生命低于三成时三倍伤害'],['万箭','每五射向射程内全敌放箭'],['暗弦','每次命中后追加半伤暗箭'],['破军','每四射蓄力暴击 3.4 倍']],
+ [['业火','爆心留下持续灼烧的火池'],['焚心','灼烧每秒附加至多 3% 血量'],['陨星','每五射追加两次天火'],['薪传','燃烧者死亡，向周围传火'],['火种','首个目标另受一倍直伤'],['火雨','每三射额外投射两颗小火球'],['九日','三座火塔在场时全图降火'],['爆燃','命中燃烧目标时伤害 +80%']],
+ [['冻土','落点留下减速冰场'],['棱镜','同时射向额外两敌'],['霜刃','命中弹出三片碎冰'],['凌冬','每五射全场冻结至多 0.8 秒'],['脆骨','冰箭使敌人易伤 35%'],['霜葬','冰冻目标死亡时碎裂伤敌'],['凝露','冰冻结算时回复 3 能量'],['冰牢','命中定身至多 0.35 秒']],
+ [['惊蛰','每跳一次增伤 25%'],['雷狱','电弧使敌人短暂停步'],['落雷','每四射轰击全场最强敌人'],['回响','电弧末端回击首个目标'],['引雷','跳跃范围增加 90'],['双极','每三射分出第二道雷链'],['天罚','追加至多 3% 血量，间隔0.45秒'],['雷池','首个目标脚下形成雷池']],
+ [['蚀甲','毒液破盾并令目标易伤'],['毒沼','毒弹落地留下持续毒沼'],['蛊爆','中毒者阵亡时爆开'],['叠瘴','重复施毒伤害叠加至 2.5 倍'],['汲取','毒杀恢复 6 能量'],['麻痹','毒弹使敌人减速 45%'],['千蛊','每四射给全场敌人施毒'],['催化','追加毒伤，间隔 0.55 秒']],
+ [['震慑','爆炸震晕敌人至多 0.45 秒'],['子母','分裂三颗小型炸弹'],['开山','爆心 40 内伤害翻倍'],['震波','击退爆炸范围内的敌人'],['轰鸣','每三炮轰击最前方三敌'],['弹幕','每两炮追射一颗副炮弹'],['穿甲','炮击无视护盾和护甲'],['地裂','爆心留下持续伤害裂隙']],
  [['涡流','风刃将附近敌人拉向目标'],['双刃','每射追发一道半伤风刃'],['风墙','落点留下持续减速的风场'],['疾风','附近其他塔射速 +25%'],['乱舞','每五射切割全场敌人'],['回风','每次切割返还 1 能量'],['裂帛','风刃留下三秒流血'],['飓风','每三射释放移动旋风']]
 ]
 const has=id=>g.mods.has(id)
@@ -261,20 +427,28 @@ function rank(id){
 }
 function deal(exclude=[]){
  const kinds=new Set(guns().map(t=>t.k))
+ const linked=reactions.some(([a,b])=>kinds.has(a)&&kinds.has(b))
  let valid=gifts.map((_,i)=>i).filter(i=>!(g.endless&&g.rate>=4&&i===1)).filter(i=>i<8?i!==4||g.hp<15:(i>=synergyStart||kinds.has(gifts[i][3]))&&!g.picked.includes(i))
  let choices=[]
  for(let slot=0;slot<3;slot++){
  let pool=valid.filter(i=>!choices.includes(i))
  let prefer=pool.filter(i=>!exclude.includes(i))
  if(prefer.length)pool=prefer
- let wanted=pool.filter(i=>slot===2?gifts[i][3]===undefined:gifts[i][3]!==undefined)
+ // 三种以上塔且已有反应组合时，首格也可出现连携，仍留一格给塔系和一格给通用。
+ let wanted=pool.filter(i=>{
+ if(slot===2)return i<8||(i>=synergyStart&&linked)
+ return gifts[i][3]!==undefined||(slot===0&&kinds.size>=3&&linked&&i>=synergyStart)
+ })
  if(wanted.length)pool=wanted
  // 多塔阵容尽量给出两个不同塔系的专属强化
  if(slot===1){
  let other=pool.filter(i=>gifts[i][3]!==gifts[choices[0]][3])
  if(other.length)pool=other
  }
- let weights=pool.map(i=>[1,1,.63,.23][rank(i)]),draw=Math.random()*weights.reduce((a,b)=>a+b,0)
+ // 第三格偏向可实际触发的连携，多塔系也更易抽到全塔输出强化。
+ const weight=i=>i>=synergyStart?(linked?(kinds.size>=3?(slot===0?2.6:1.9):1):.12):
+ (kinds.size>=3&&[0,1,7].includes(i)?2:1)*[1,1,.63,.23][rank(i)]
+ let weights=pool.map(weight),draw=Math.random()*weights.reduce((a,b)=>a+b,0)
  choices.push(pool.find((id,i)=>(draw-=weights[i])<=0)??pool[0])
  }
  g.choices=choices
@@ -285,7 +459,7 @@ function launchWave(){
  }else wave()
 }
 function wave(){
- clear();mode='fight';g.wave++;g.combos=0;g.resonance=0;g.boss=null;g.rune=null;g.left=g.endless?Math.min(46,10+2*g.wave):7+g.wave*2+Math.min(stage,5);g.delay=0;g.echo=[];runPhase='fight';saveRun()
+ clear();mode='fight';g.wave++;g.waveStart=g.clock;g.combos=0;g.resonance=0;g.boss=null;g.rune=null;g.left=g.endless?Math.min(46,10+2*g.wave):7+g.wave*2+Math.min(stage,5);g.delay=0;g.echo=[];runPhase='fight';saveRun()
 }
 function victory(){
  finishWave();clear();g.shots=[];g.fx=[];g.fields=[];g.labels=[];g.echo=[];g.deaths=[];g.shake=g.slow=0
@@ -512,7 +686,11 @@ function spawn(){
  let w=g.wave,n=--g.left,deck=[[0],[0,1,0],[2,1,0,4],[4,0,2,1],[5,0,2,6,1],[6,7,1,4,5],[8,0,4,7,6,2],[7,5,8,2,1,6,4]][w-1].filter(id=>debut[id]<=stage)
  if(stage===0&&w>=3)deck=w<5?[0,1,0,2,0,0]:w<7?[1,1,0,0,2,0]:[0,1,0,2,0,1]
  let boss=n===0&&w%4===0,k=boss?rulers[stage]:deck[n%deck.length]
- let power=[32,38,37,39,43,40,47,50][stage]*1.61**(w-1)*(1+Math.max(0,w-3)*[.05,.111,.11,.116,.12,.12,.147,.17][stage])
+ // 早期留出布防时间，第三、四波检验首轮强化，第六、七波逐步施压。
+ const pace=[1,1,1.28,1.56,1.08,1.42,1.25,.94][w-1]
+ const baseHP=[29,37,40,41,47,45,49,50][stage]
+ const growth=[.05,.101,.11,.109,.12,.12,.129,.16][stage]
+ let power=baseHP*1.61**(w-1)*(1+Math.max(0,w-3)*growth)*pace
  let e=monster(k,Math.round(power*beasts[k][1]*(boss&&w===4?.77:1)))
  if(altRoad&&n%2){e.alt=true;Object.assign(e,pos(0,true))}
  if(stage===5&&!boss&&n%4===0)e.revive=true
@@ -619,59 +797,191 @@ function bossBanner(){
  })
  c.restore()
 }
+// 八卷首领：动作取自现有阶段、蓄力与受击时钟，不参与技能计时。
 function bossPortrait(e,x,y,scale,t){
- let id=rulers.indexOf(e.k)
- local(x,y,scale,()=>{
- let body=e.flash>0?G:K
+ const id=rulers.indexOf(e.k),phase=e.phase||0,charge=e.warn>0?1-e.warn/1.3:0
+ if(e.freeze>0)t=0
+ let u=t*(1+phase*.21),s=sin(u*3),swing=sin(u*4),lift=charge*5
+ local(x,y,scale,()=>printBlock(810+id,()=>{
+ if(phase)for(let i=0;i<phase*6;i++){
+ let a=i*2.4+u*.36,d=27+sin(i+u*4)*3
+ local(cos(a)*d,sin(a)*d,.85,()=>poly([-1,3,-2,-2,0,-6,2,0],K),a)
+ }
  if(id===0){
- for(let s of [-1,1])local(0,0,1,()=>{
- poly([s*6,-17,s*21,-28,s*19,-8,s*28,-3,s*21,4,s*26,12,s*7,15],body)
- for(let i=0;i<3;i++)line([s*23,i*6-4,s*12,i*5-1],1.6,P)
+ // 山君：白额、刀刻虎纹、铜铃和开合的下颌
+ mirrorInk(side=>{
+ local(16,13+side*3*s,1,()=>{
+ carve([-8,-12,5,-10,10,4,5,10,-8,9],D)
+ for(let i=0;i<3;i++)poly([-6+i*5,5,-3+i*5,5,-5+i*5,12],P,1)
  })
- poly([-19,-10,-11,-21,11,-21,19,-10,15,14,0,24,-15,14],body)
- txt('王',0,-12,14,P)
- for(let s of [-1,1])poly([s*13,6,s*9,21,s*5,8],P)
+ poly([6,-13,25,-24,21,-9,30,-12,24,-1,31,2,20,9,24,14,5,13],K,2)
+ for(let i=0;i<3;i++)line([16,-6+i*6,24,-10+i*5],1.2,P)
+ })
+ local(0,s*1.5-lift*.5,1,()=>{
+ mirrorInk(()=>{
+ ring(15,-17,8,K,2);ring(15,-17,5,D,1.2,P)
+ })
+ poly([-19,-8,-11,-19,0,-22,12,-19,19,-8,16,6,0,16,-16,6],P,2.4)
+ for(let i=0;i<3;i++)line([-6-i,-17+i*4,0,-16+i*4,6+i,-17+i*4],2.1)
+ line([0,-19,0,-6],2.4)
+ local(0,10+2*s+lift,1,()=>{
+ poly([-11,-7,-8,6,0,11,8,6,11,-7],K,2)
+ line([-6,4,0,7,6,4],2,P)
+ })
+ mirrorInk(()=>{
+ poly([2,-5,16,-11,12,-2,4,0],K);line([6,-4,12,-7],2,W)
+ for(let i=0;i<2;i++)poly([18,0+i*4,10,2+i*4,17,4+i*4],K,.5)
+ poly([2,4,11,5,7,16+phase*2],W,1.5)
+ for(let i=0;i<3;i++)line([7,4+i,23+i,2+i*4],1)
+ })
+ poly([-5,1,5,1,0,6],K,1)
+ })
+ local(0,23,1,()=>{ring(0,0,5,P,1.8);line([-4,-1,4,-1],1.3);line([0,1,0,5],1.5)},swing*.43)
  }else if(id===1){
- for(let s of [-1,1]){line([0,-16,s*22,-10,s*24,9],2);ring(s*24,10,6,P,2);dot(s*24,10,3)}
- ring(0,-2,22,body,2);for(let i=-3;i<=3;i++)line([-17,i*4,18,i*4],.85,G)
- box(-12,-27,24,6,K);box(-10,16,20,6,K)
- for(let i=-2;i<=2;i++)line([i*3,20,i*4+sin(t*5)*3,30],2)
+ // 百鬼灯笼：折纸灯骨、鬼面、流苏
+ local(0,2*s,1,()=>{
+ mirrorInk(side=>{
+ line([5,-19,19,-16,26,-3,26,3+s*side*3],2)
+ skullInk(26,6+s*side*3,.58)
+ })
+ local(0,0,1+charge*.08,()=>{
+ let lamp=[-10,-21,-19,-14,-22,-3,-19,9,-11,17,0,19,12,16,20,9,22,-4,18,-15,9,-21]
+ carve(lamp,P,2.4,4)
+ for(let i=-2;i<=2;i++)line([i*4,-20,i*9,-5,i*9,4,i*4,16],1.4)
+ for(let i=-3;i<=3;i++){let w=21-Math.abs(i)*1.6;line([-w,i*5-3,0,i*5,w,i*5-3],1.3)}
+ box(-11,-24,22,5,K);box(-10,15,20,5,K)
+ poly([-15,-10,-4,-6,3,-10,14,-8,11,8,1,14,-10,8],K,1.6)
+ mirrorInk(()=>{line([3,-2,10,-5],2.6,W);poly([4,4,8,3,6,10],W,.6)})
+ if(phase)inkEye(0,-14,.65,s*2)
+ })
+ for(let i=-3;i<=3;i++)line([i*2,20,i*2+swing*2,23,i*3+sin(u*5+i*.3)*4,30-Math.abs(i)],2)
+ },s*.12)
  }else if(id===2){
- ring(0,-9,21,null,2);ring(0,-9,18,null,1)
- poly([-28,23,-14,-7,0,-19,14,-7,28,23],body)
- poly([-10,-15,0,-24,10,-15,7,-1,0,5,-7,-1],P,2)
- line([-19,4,4,19,19,4],2,P)
- for(let i=0;i<8;i++)dot(-14+i*4,8+sin(i*.45)*6,1.7,P)
- line([21,21,21,-10],3);ring(21,-14,5,P,2);return
+ // 无面僧：空白脸、宽檐斗笠、法杖和摆动念珠
+ ring(-2,-6,22,null,2);ring(-2,-6,19,null,1)
+ local(-2,s,1,()=>{
+ carve([-24,21,-13,-6,0,-14,13,-6,23,23,8,20,-3,25],K,2,3)
+ line([-12,-2,1,14,13,-2],4,P);line([-10,1,1,17,10,6],1,P)
+ poly([-10,-12,-7,-19,8,-19,10,-9,6,0,0,5,-7,0],W,2)
+ if(phase)line([-4,-10,1,-6,-2,-3,2,2],1.6)
+ local(0,-11-lift*.6,1,()=>{
+ carve([-27,3,0,-16,26,3,0,-1],D,2.4)
+ for(let i=-3;i<=3;i++)line([0,-14,i*7,1],1.2,P)
+ line([-26,3,0,-1,26,3],3)
+ for(let i=0;i<3;i++)line([-20+i*3,2,-20+i*3+swing*2,12+i],1)
+ },-.07+s*.05)
+ for(let i=0;i<10;i++){let a=i*pi/9;ring(14*cos(a),4+sin(a)*(10+s*2),2.6,P,1.3)}
+ line([-2,17,0,5,2,17],2,P)
+ })
+ local(22,0-lift,1,()=>{
+ line([0,24,0,-14],3);ring(0,-14,7,P,2.3);ring(0,-14,4,K)
+ mirrorInk(()=>ring(5,-9+swing,3,null,1.4))
+ },sin(u*2)*.1-charge*.35)
  }else if(id===3){
- for(let n=6;n>=1;n--){let u=sin(n*.8+t*3)*15;ring(u,n*3.9,12-n*.8,body);line([u-5,n*4,u,n*4+3,u+5,n*4],1,W)}
- for(let s of [-1,1])poly([0,4,s*28,-7,s*18,-10,s*25,-27,s*8,-12],P,2)
- poly([-18,-10,-8,-20,9,-20,19,-10,7,11,-7,11],body)
+ // 玄冰蛟：逐节游动，冰鳍与龙须滞后于头部
+ for(let n=9;n>=1;n--){
+ let a=n*.65-u*2,dx=sin(a)*(9+n),dy=n*3-4
+ local(dx,dy,1,()=>{
+ poly([-4,0,-11,-11,3,-5],P,1.6)
+ ring(0,0,10-n*.61,K,1.4)
+ line([-5,-3,0,1,5,-2],1.5,P)
+ },cos(a)*.57)
+ }
+ local(-5*s,-7+2*s-lift*.45,1,()=>{
+ mirrorInk(side=>{
+ poly([4,-5,17,-23,16,-12,25,-16,18,-4,25,0,11,8],P,2)
+ line([9,-2,15,-9,14,1,21,-1],1.7)
+ line([7,8,18,11,23,4,28,9+swing*side*6,26,15+s*side*4],1.7)
+ })
+ poly([-15,-5,-7,-14,6,-14,15,-5,7,10,0,16,-7,10],K,2)
+ mirrorInk(()=>{line([4,1,12,-4],2.8,P);poly([3,7,8,5,7,16],W,1)})
+ poly([-5,-7,0,-18,5,-7,0,-1],P,1.4)
+ line([-4,9,0,11,4,9],1.8,P)
+ })
  }else if(id===4){
- for(let s of [-1,1]){
- poly([0,10,s*29,21,s*24,1,s*31,-18,s*18,-11,s*21,-32,s*4,-15],body)
- line([s*14,10,s*24,12,s*19,0,s*25,-10],1.6,P)
- }
- ring(0,-1,18,body);poly([-8,5,0,15,8,5],P)
+ // 赤焰鬼王：焰纹外甲和扬起的狼牙棒
+ local(-4,s,1,()=>{
+ mirrorInk(()=>{
+ poly([3,17,22,22,18,13,27,14,21,3,24,-7,13,0,11,-12],K,2)
+ line([11,16,17,19,15,10,21,11,16,4],1.5,P)
+ })
+ carve([-17,13,-21,4,-14,-12,12,-14,17,3,12,18,0,24],D,2)
+ mirrorInk(()=>{
+ poly([8,-11,22,-29,20,-14,13,-2],P,2)
+ line([13,-12,19,-17],1.6)
+ poly([2,-6,15,-10,11,0,4,1],K)
+ line([4,-3,12,-6],2.6,W)
+ })
+ poly([-11,7,0,4,11,7,6,16,0,19,-8,15],K)
+ mirrorInk(()=>poly([3,12,8,3,8,14],W,1))
+ line([1,-12,-2,-6,3,-1,0,4],2,P)
+ })
+ local(21,7,1,()=>{
+ line([0,17,0,-23],4);carve([-6,-11,-7,-26,0,-32,7,-26,6,-11],D,2)
+ for(let i=0;i<3;i++)mirrorInk(()=>poly([3,-25+i*6,10,-28+i*6,6,-21+i*6],P,1.3))
+ },.18+s*.11-charge*.62)
  }else if(id===5){
- for(let s of [-1,1]){line([-s*21,20,s*21,-17],4);poly([s*14,-12,s*26,-26,s*23,-12],P,2)}
- ring(0,-1,18,P,2);box(-9,8,18,12,P,2)
- for(let i=-2;i<=2;i++)line([i*3,10,i*3,19],1)
- for(let s of [-1,1])ring(s*7,-2,5,K)
- poly([-21,-8,-12,-23,0,-30,13,-22,21,-8],body)
- line([-16,-12,16,-12],1,W);return
+ // 白骨将军：残旗、骨甲与重刃
+ line([-18,19,-15,-27],3)
+ poly([-15,-25,-26,-27,-31,-24+s*3,-27,-20,-32,-12,-24,-14,-16,-10],K,2)
+ line([-18,-21,-25,-22,-28,-19+s*2],1,P)
+ local(-2,s,1,()=>{
+ carve([-20,20,-17,2,0,-14,19,2,18,22],K)
+ mirrorInk(()=>{
+ for(let n=0;n<3;n++)line([1,9+n*4,12,5+n*4],2,P)
+ skullInk(16,6,.56)
+ })
+ skullInk(0,-2,1.38)
+ carve([-17,-10,-11,-21,1,-25,12,-21,17,-10,0,-13],D,2)
+ mirrorInk(()=>poly([2,-15,15,-27,10,-15,0,-9],P,1.4))
+ line([-17,-10,0,-12,17,-10],2.4)
+ })
+ local(22,9+swing,1,()=>{
+ line([0,15,0,-16],3.6)
+ poly([-3,-4,-5,-23,3,-35,7,-36,6,-12,3,-5],P,2)
+ line([1,-7,1,-24,5,-32],1.4);line([-7,-4,7,-4],3)
+ },.1+s*.12-charge*.85)
  }else if(id===6){
- ring(0,0,29,null,1.5);ring(0,0,25,null,1)
- for(let i=0;i<8;i++)local(0,0,1,()=>poly([-4,-11,0,-34,4,-11],body),i*pi/4+t*.55)
- ring(0,0,17,body);ring(0,-10,4,P);dot(0,-10,2)
+ // 堕天神像：断裂光背、石质禅像和浮动残臂
+ for(let i=0;i<12;i++)if(i!==3&&i!==7&&!(phase&&i%4===0))local(0,0,1,()=>{
+ poly([-6,-19,-6,-26,0,-32,5,-25,5,-20],D,1.6)
+ line([-4,-23,0,-28,3,-23],1.1,P)
+ },i*pi/6+u*.26)
+ local(0,s*2-lift*.5,1,()=>{
+ carve([-20,18,-10,1,11,1,21,18,2,25],D,2)
+ mirrorInk(()=>line([1,20,6,10,11,15],1.6,P))
+ ring(0,-18,8,D,2)
+ carve([-13,-12,-9,-19,10,-19,14,-11,10,2,0,9,-10,2],P,2,5)
+ mirrorInk(()=>line([3,-4,7,-3,10,-5],2))
+ line([-3,2,3,2],1.5)
+ poly([-3,-11,0,-16,3,-11,0,-7],K)
+ mirrorInk(side=>local(19,5+side*s*3-lift,.9,()=>{
+ carve([-6,3,-5,-7,0,-12,6,-9,6,4,1,9],P,1.8)
+ line([-2,-6,-1,1,3,-2],1.4)
+ },side*.38))
+ })
  }else{
- for(let i=0;i<10;i++)local(0,0,1,()=>poly([-6,-10,-7,-23,sin(t*3+i)*7,-32,4,-19,6,-10],body),i*.628)
- ring(0,0,19,body);ring(0,-9,8,P);dot(0,-9,5);dot(1,-11,2,W)
+ // 墨渊之主：不规则触肢逐节弯曲，副眼随阶段睁开
+ for(let i=0;i<10;i++)local(0,0,1,()=>{
+ let h=sin(u*3+i*1.7)*7
+ poly([-6,-11,-5,-22,h-2,-26,h+2,-32-lift,h+5,-25,h+2,-21,6,-14],K,1.4)
+ line([-2,-18,-1,-21,h+1,-25],1.1,P)
+ dot(h+3,-31-lift,1.6)
+ },i*pi/5+u*.18)
+ ring(0,0,20,K,2)
+ for(let i=0;i<4+phase*2;i++)local(0,0,1,()=>inkEye(0,-15,.48,s*2),i*pi*2/(4+phase*2)-u*.36)
+ local(0,0,1.2+charge*.32,()=>{
+ c.scale(1,.9+.1*s);inkEye(0,0,1,swing*2)
+ })
  }
- for(let s of [-1,1])line([s*13,-4,s*4,0],3,P)
- line([-6,6,0,9,6,6],1.7,P)
- },sin(t*4)*.06)
+ // 裂纹由现有变阵、狂怒阶段驱动，避开面部中央
+ if(phase)for(let i=0;i<phase;i++)local(0,0,1,()=>{
+ line([14,-13,9,-8,14,-5,10,3,15,7],2.7,K);line([14,-13,9,-8,14,-5,10,3,15,7],1.2,P)
+ },i*pi)
+ if(e.flash>0)line([-20,16,0,-2,19,-20],3,W)
+ }),e.flash>0?(e.tilt||1)*.08:0)
 }
+
 // 反应、进化和融合。命中印记独立于持续伤害，避免反应递归触发
 const reactions=[
  [1,2,'蒸爆','爆开蒸汽，伤害周围群敌'],
@@ -715,21 +1025,52 @@ function field(p,k,d,r,life=2,moving=false,hot=false){
  g.fields.push({x:p.x,y:p.y,d:Math.min(end,p.d||0),k,power:d,r,life,moving,hot,tick:0})
  if(g.fields.length>32)g.fields.shift()
 }
-// 无尽第 21 波起逐步抵抗持续伤害，避免只靠百分比毒伤无限清场。
-function tideResist(){
- return g.endless?Math.min(.85,Math.max(0,g.wave-20)*.025):0
+// 首领及无尽后期分别折算生命比例伤害，不影响同一次攻击的固定部分。
+function lifeDamage(e,ratio){
+ let waves=g.endless?Math.max(0,g.wave-12):0
+ return e.max*ratio*(e.boss?.68:1)/(1+.0025*waves*waves)
+}
+// 多座雷塔高频跳跃时，同一敌人每 0.45 秒至多承受一次天罚。
+function thunderDamage(e){
+ if(!perk(3,9)||e.age<(e.struckUntil||0))return 0
+ e.struckUntil=e.age+.45
+ return lifeDamage(e,.03)
+}
+function tideResist(w=g.wave){
+ return g.endless?Math.min(.55,Math.max(0,w-20)*.018):0
+}
+// 冻结、击退共同累积抗性；停止控制后恢复。久战逐渐免控，避免入口僵持。
+// 旧存档未记录开波时刻时，按首个恢复的模拟帧计时。
+function resistance(e){
+ const fatigue=Math.min(1,Math.max(0,(g.clock-(g.waveStart??g.clock)-32)/24))
+ let base=(e.boss?.24:0)+(g.endless?Math.min(.34,Math.max(0,g.wave-10)*.011):0)
+ return Math.min(1,base+fatigue)
+}
+function chill(b,seconds,ice=true){
+ if(b.hp<=0||b.freeze>0||b.age<(b.thawAt||0))return
+ let duration=seconds*(1-resistance(b))/(1+(b.strain||0))
+ if(duration<.05)return
+ if(ice&&perk(2,9))mana(3)
+ b.freeze=duration
+ b.thawAt=b.age+duration+(b.boss?.85:.38)
+ b.strain=Math.min(2,(b.strain||0)+.52)
+}
+function displace(b,amount){
+ if(b.hp<=0||b.age<(b.moveAt||0))return
+ let shift=amount*(1-resistance(b))/(1+(b.strain||0))
+ if(Math.abs(shift)<.015)return
+ b.d=Math.min(end-.001,Math.max(0,b.d+shift))
+ b.moveAt=b.age+(b.boss?1.6:.88)
+ b.strain=Math.min(2,(b.strain||0)+.34)
 }
 function burn(b,d){
- b.burn=2;b.heat=d*.45+(perk(1,4)?b.max*.03:0)
-}
-function chill(b,seconds){
- if(perk(2,9)&&b.freeze<=0)mana(3)
- b.freeze=Math.max(b.freeze,seconds)
+ b.burn=2;b.heat=d*.45+(perk(1,4)?lifeDamage(b,.03):0)
 }
 function mist(b,d){
  b.poison=3*(has(14)?1.4:1)
- b.stacks=perk(4,6)?Math.min(3,(b.stacks||0)+1):1
- b.venom=d*(has(14)?1.4:1)*b.stacks+(has(13)?.03*b.max:0)
+ b.stacks=perk(4,6)&&b.stacks?Math.min(2.5,b.stacks+.75):1
+ b.venom=d*(has(14)?1.4:1)*b.stacks
+ b.corrosion=has(13)?lifeDamage(b,.03):0
 }
 function burst(p,k,d,r){
  fx(p,k,r);if(k===5)quake(3)
@@ -755,7 +1096,9 @@ function react(e,k,d){
  if(!other||now-other.time>2.25)continue
  e.lock=now+.75;e.tags={};g.combos++
  soul.combos++;collect('elements',name)
- let hit=(d+other.power)*.52*(1+g.lv[3]*.07+(g.hero===2?.30:0))
+ // 反应随波次增长，无尽的额外倍率有上限。
+ const scale=.52+Math.min(g.wave,8)*.018+(g.endless?Math.min(.55,Math.max(0,g.wave-8)*.035):0)
+ let hit=(d+other.power)*scale*(1+g.lv[3]*.07+(g.hero===2?.30:0))
  if(has(77)&&g.combos%3===0)later(e,5,hit*1.8,108,.23)
  if(has(78))mana(4)
  if(has(79))g.resonance=now+2
@@ -782,10 +1125,10 @@ function react(e,k,d){
 function ultimate(t,e,d){
  let k=t.k;floatText(t,finishers[k]);towerSound(k,true)
  if(!k)blades(e,d*.85,2)
- if(k===1)later(e,1,d*1.4,90,.24,false,true)
+ if(k===1)later(e,1,d*1.55,90,.24,false,true)
  if(k===2){for(let b of around(e,105))chill(b,1);burst(e,2,d,105)}
  if(k===3)later(e,3,d*2,100,.14,false,true)
- if(k===4)for(let b of around(e,135))mist(b,d*2)
+ if(k===4)for(let b of around(e,135))mist(b,d*1.7)
  if(k===5)for(let i=1;i<=2;i++)later(e,5,d*.72,112,i*.24)
  if(k===6)field(e,6,d*.5,75,2.5,true)
 }
@@ -834,11 +1177,12 @@ function tickEffects(dt){
 function stats(t){
  let haste=perk(6,6)&&t.x!==undefined&&guns().some(b=>b!==t&&b.k===6&&dist(t,b)<=145)?1.25:1
  let k=t.k,a=t.path===1,b=t.path===2
+ const multiplier=b?[2,1,2.1,1.88,1.94,1.92,1.95][k]:a?[1,1.85,1.2,1.24,1,1.12,1.32][k]:1
  if(g.resonance>g.clock)haste*=1.3
- return {range:Math.round(([134,122,124,144,138,160,127][k]+g.reach+(!k&&has(2)?55:0))*(misty()?.84:1)),
- damage:(stage===1&&k===3?1.25:1)*[16,30,12,23,11,67,22][k]*g.power*1.65**(t.lv-1)*(b&&k!==1?2.1:a&&k===1?1.85:1)*(!k&&has(2)?1.2:1),
+ return {range:Math.round(([134,128,124,148,138,158,134][k]+g.reach+(!k&&has(2)?55:0))*(misty()?.84:1)),
+ damage:(stage===1&&k===3?1.25:1)*[15,35,15,26,10,64,24][k]*g.power*1.65**(t.lv-1)*multiplier*(!k&&has(2)?1.2:1),
  gap:Math.max(g.endless?.085:0,[.52,1.38,.81,1.12,.87,2.1,.89][k]/g.rate/haste*(a&&!k?.46:1)),
- radius:k===5?(a?105:72):(b?118:83)+(has(4)?40:0),slow:a?.19:.5,chain:(a?5:3)+(has(9)?3:0)}
+ spread:k===1&&b,radius:k===5?(a?105:72):(b?118:83)+(has(4)?40:0),slow:a?.19:.5,chain:(a?5:3)+(has(9)?3:0)}
 }
 // 射速按游戏时间计算，包含分支和墨宝加成，不受播放倍速影响
 function rateText(s){return '射速 '+(1/s.gap).toFixed(2)+' 次/秒'}
@@ -880,7 +1224,7 @@ function hurt(e,n,dotDamage=false,crit=false){
  }
  if(!e.small){g.slain++;soul.kills++;dirty=true;g.cash+=3+g.bonus;mana(g.charge+2)}
  if(e.burn>0&&perk(1,6))for(let b of around(e,98))burn(b,e.heat*2)
- if(e.freeze>0&&perk(2,8))later(e,2,e.max*.35,96,.08)
+ if(e.freeze>0&&perk(2,8))later(e,2,lifeDamage(e,.35),96,.08)
  if(e.poison>0){
  if(perk(4,5))later(e,4,e.venom*1.6,92,.09)
  if(perk(4,7))mana(6)
@@ -899,16 +1243,20 @@ function blast(p,s,k){
  for(let b of around(p,s.radius)){
  let d=s.damage
  if(k===1){
+ // 持续轰击同一目标奖励爆心命中，补足火塔应对重甲和首领的能力。
+ if(b.burn>0&&dist(p,b)<50)d*=1.32
  if(has(5)&&b.cold>0)d*=2
  if(perk(1,10)&&b.burn>0)d*=1.8
  if(perk(1,7)&&b===p)d+=s.damage
+ if(s.spread&&dist(p,b)<50)d*=2.12
  if(has(3)||perk(1,4)||perk(1,6)||perk(1,10))burn(b,s.damage)
+ else if(b.burn<=0||b.heat<=s.damage*.21){b.burn=1.5;b.heat=s.damage*.21}
  }else{
- if(has(16)&&(b.boss||b.k===2))d*=2
+ if(has(16)&&(b.boss||b.k===2))d*=1.85
  if(perk(5,5)&&dist(p,b)<40)d*=2
  if(has(17)){b.cold=1.6;b.slow=.4}
- if(perk(5,3))b.freeze=Math.max(b.freeze,.5)
- if(perk(5,6))b.d=Math.max(0,b.d-.35)
+ if(perk(5,3))chill(b,.45,false)
+ if(perk(5,6))displace(b,-.29)
  }
  react(b,k,s.damage);hurt(b,d,k===5&&perk(5,9),d>=s.damage*2)
  }
@@ -929,9 +1277,9 @@ function impact(o){
  for(let i=0;i<s.chain&&e;i++){
  hit.push(e)
  if(has(10))e.mark=2
- if(perk(3,4))e.freeze=Math.max(.24,e.freeze)
+ if(perk(3,4))chill(e,.24,false)
  react(e,k,d)
- hurt(e,d*(!i&&has(11)?2:1)*(perk(3,3)?1+i*.25:1)+(perk(3,9)?e.max*.03:0))
+ hurt(e,d*(!i&&has(11)?2:1)*(!i&&t.path===1&&e.boss?1.35:1)*(perk(3,3)?1+i*.25:1)*(t.path===1?1+i*.09:1)+thunderDamage(e))
  let b=g.foes.find(b=>!hit.includes(b)&&b.hp>0&&dist(e,b)<(perk(3,7)?202:112))
  if(b&&i+1<s.chain)fx(e,k,0,b)
  e=b
@@ -952,18 +1300,24 @@ function impact(o){
  if(perk(4,3)){e.shield=0;e.mark=2}
  if(perk(4,4))field(e,4,d*.44,79,2.8)
  if(perk(4,8)){e.cold=2;e.slow=.55}
- for(let b of g.foes)if(b===e||has(12)&&dist(e,b)<80)mist(b,d*(t.path===1?2.18:1.04))
+ for(let b of g.foes)if(b===e||has(12)&&dist(e,b)<80)mist(b,d*(t.path===1?2:1))
  react(e,k,d);hurt(e,d)
- if(perk(4,10))hurt(e,e.venom*2*(1-tideResist()),true)
+ if(perk(4,10)&&e.age>=(e.catalystAt||0)){
+ e.catalystAt=e.age+.55
+ hurt(e,(e.venom*2+(e.corrosion||0)*.5)*(1-tideResist()),true)
+ }
  }else if(k===6){
- if(perk(6,3))for(let b of around(e,145))b.d=Math.max(0,b.d+Math.max(-.65,Math.min(.65,e.d-b.d)))
+ if(perk(6,3)||t.path===1&&third){
+ let pull=perk(6,3)?.65:.32
+ for(let b of around(e,145))displace(b,Math.max(-pull,Math.min(pull,e.d-b.d)))
+ }
  if(perk(6,5))field(e,6,d*.21,82)
  for(let b of [e,...g.foes.filter(b=>b!==e&&b.hp>0&&dist(e,b)<112)].slice(0,(t.path===1?5:3)+(has(18)?2:0))){
  if(perk(6,8))mana(1)
  if(perk(6,9)){b.bleed=3;b.cut=d*.5}
- react(b,k,d);hurt(b,d*(has(20)&&(b.burn>0||b.poison>0)?2:1))
+ react(b,k,d);hurt(b,d*(b===e&&t.path===1?1.32:1)*(has(20)&&(b.burn>0||b.poison>0)?2:1))
  if(b!==e)fx(b,6,19)
- if(third&&has(19))b.d=Math.max(0,b.d-.5)
+ if(third&&has(19))displace(b,-.42)
  }
  }else{
  let crit=perk(0,10)&&count%4===0
@@ -973,11 +1327,11 @@ function impact(o){
  if(perk(0,4)&&dist(t,e)>100)d*=2
  if(perk(0,7)&&e.hp<e.max*.3)d*=3
  e.arrow=.34
- react(e,k,s.damage);hurt(e,d*(crit?4:1),false,crit)
+ react(e,k,s.damage);hurt(e,d*(crit?3.4:1),false,crit)
  if(has(0)||g.hero===1){
  let count=Number(has(0))+Number(g.hero===1)
  for(let b of g.foes.filter(b=>b.hp>0&&b.d<e.d&&dist(b,e)<120).slice(0,count)){
- fx(e,0,0,b);hurt(b,s.damage*.8)
+ fx(e,0,0,b);hurt(b,s.damage*.72)
  }
  }
  }
@@ -994,9 +1348,9 @@ function fire(t,e,s,targets){
  if(t.lv===3&&t.path&&n%4===0)ultimate(t,e,d)
  if(t.partner&&third)fusionCast(t,e)
  if(!k){
- if(has(1)&&third)for(let i=1;i<3;i++)shoot(targets[i]||e,1,i===1?-10:10)
- if(perk(0,6)&&n%4===0)blades(e,d,3)
- if(perk(0,8)&&n%5===0)for(let b of targets)shoot(b,.85)
+ if(has(1)&&third)for(let i=1;i<3;i++)shoot(targets[i]||e,.72,i===1?-10:10)
+ if(perk(0,6)&&n%4===0)blades(e,d*.82,3)
+ if(perk(0,8)&&n%5===0)for(let b of targets)shoot(b,.66)
  }
  if(k===1){
  if(perk(1,5)&&n%5===0)for(let i=0;i<2;i++)later(e,1,d,95,.25+i*.32,false,true)
@@ -1027,7 +1381,7 @@ function fire(t,e,s,targets){
 const seals=[
  ['一','斩墨',25,'横扫整行，穿甲斩击'],
  ['丨','天雷',35,'纵贯整列，附带雷印'],
- ['○','困阵',30,'圈内定身 3 秒'],
+ ['○','困阵',30,'圈内定身，最长 3 秒'],
  ['×','封印',40,'交点附近禁技 5 秒'],
  ['按','泼墨',60,'长按半秒，全屏泼墨']]
 let stroke=null,slash=null,penId=null,penStart=0,penHint=''
@@ -1126,11 +1480,11 @@ function cast(id,p,radius,lines){
  g.rune={id,p,radius,lines,life:.62}
  towerSound([6,3,2,4,5][id],true);quake(id===4?4:2)
  for(let e of targets){
- if(id===0){e.shield=0;hurt(e,55+e.max*.17,true)}
- if(id===1){e.mark=2.5;fx({x:p.x,y:112},3,0,e);hurt(e,65+e.max*.19,true);react(e,3,15*g.wave)}
- if(id===2)e.freeze=Math.max(e.freeze,3)
+ if(id===0){e.shield=0;hurt(e,55+lifeDamage(e,.17),true)}
+ if(id===1){e.mark=2.5;fx({x:p.x,y:112},3,0,e);hurt(e,65+lifeDamage(e,.19),true);react(e,3,15*g.wave)}
+ if(id===2)chill(e,3,false)
  if(id===3){e.silence=5;e.shield=0;e.mark=5;e.guard=0;e.rush=0;e.warn=0;e.next=2.4;e.ward=0}
- if(id===4){hurt(e,75+e.max*.28,true);fx(e,0,38);e.cold=2;e.slow=.15}
+ if(id===4){hurt(e,75+lifeDamage(e,.28),true);fx(e,0,38);e.cold=2;e.slow=.15}
  }
  if(id===3)for(let t of guns())t.mute=0
  floatText(p,name,true)
@@ -1153,6 +1507,7 @@ function runeFx(){
 function update(dt){
  if(g.intro>0){g.intro=Math.max(0,g.intro-dt);return}
  if(g.rune)g.rune.life-=dt
+ g.waveStart??=g.clock
  tickEffects(dt)
  if(stage===4&&(g.eruption-=dt)<=0&&topEnemy()){
  let p=topEnemy();later(p,5,40+g.wave*20,85,.7,false,true);g.eruption=5
@@ -1166,17 +1521,18 @@ function update(dt){
  for(let e of g.foes){
  if(e.hp<=0)continue
  let prev=e.age;e.age+=dt
+ if(e.strain)e.strain=Math.max(0,e.strain-dt*.22)
  let tick=n=>Math.floor(prev/n)!==Math.floor(e.age/n)
  if(e.bleed>0)hurt(e,e.cut*dt*(1-tideResist()),true)
  if(e.burn>0)hurt(e,e.heat*dt*(1-tideResist()),true)
- if(e.poison>0)hurt(e,e.venom*dt*(1-tideResist()),true);else e.stacks=0
+ if(e.poison>0)hurt(e,(e.venom+(e.corrosion||0))*dt*(1-tideResist()),true);else e.stacks=0
  if(e.hp<=0)continue
  for(let key of ['cold','flash','bleed','arrow','freeze','burn','poison','mark','silence','guard','rush','ward'])e[key]-=dt
  if(e.k===5&&e.silence<=0&&tick(2)){fx(e,0,65);for(let b of g.foes)if(b!==e&&b.hp>0&&dist(b,e)<110)b.hp=Math.min(b.max,b.hp+.06*b.max)}
  if(e.boss)bossAI(e,dt)
  if(e.freeze<=0){
  if(e.k===6&&e.silence<=0&&tick(3)){fx(e,0);e.d++}
- e.d+=e.v*dt*(e.rush>0?1.9:1)*(stage===3&&Math.floor(e.d)%5<2?1.22:1)*(e.cold>0&&e.k!==7?e.slow:1)
+ e.d+=e.v*dt*(e.rush>0?1.9:1)*(stage===3&&Math.floor(e.d)%5<2?1.22:1)*(e.cold>0&&e.k!==7?e.slow+(1-e.slow)*resistance(e):1)
  }
  if(e.d>=end){
  e.hp=0;g.leaks++;g.hp=Math.max(0,g.hp-beasts[e.k][3]);fx(road[end],0,45)
@@ -1253,234 +1609,1092 @@ function crest(x,y,s){
  for(let i=0;i<24;i++)dot(16+j(13),-14+j(10),r()*2,P)
  })
 }
-function landmark(stage,x,y,s){
+// 山河入墨 · 静态版画与活动景物分层。全部取自原地图坐标，不改变路线及塔位。
+// 同一关重试时复用底版，只保留最近一关，控制高分屏上的显存占用。
+let landscapePage=-1,landscapePlate,landscapeClock=0
+function wash(alpha,paint){
+ c.save();c.globalAlpha*=alpha;paint();c.restore()
+}
+function waterOval(x,y,w,h,f=null,weight=1,color=G){
+ let p=[]
+ for(let i=0;i<=24;i++)p.push(x+w*cos(i*pi/12),y+h*sin(i*pi/12)+j(.38))
+ poly(p,f,weight,color,.3)
+}
+function scree(x,y,s,tone=D){
  local(x,y,s,()=>{
- if(stage===0)bamboo(0,31,.58)
- if(stage===1)house(1,21,.65)
- if(stage===2)pagoda(0,31,.51,3)
- if(stage===3){
- poly([-32,8,34,4,18,18,-20,18],K)
- line([-5,5,-5,-32],2);poly([-4,-30,24,-3,-4,0],P,2)
- for(let i=0;i<4;i++)line([-33+j(7),23+i*3,30+j(6),23+i*3],1,G)
- }
- if(stage===4){
- poly([-35,25,-24,-9,-14,-4,-8,-24,5,-14,19,-30,26,1,35,25],K)
- for(let i=0;i<8;i++)line([j(20),22,j(12),8,j(18),-5],1.4,P)
- }
- if(stage===5){
- line([-16,28,2,-32],3);poly([2,-32,31,-27,23,-19,30,-11,-4,-16],K)
- txt('亡',12,-22,12,P);skull(-3,14,1);skull(13,22,.6)
- }
- if(stage===6){
- for(let n of [-1,1]){box(n*15-4,-23,8,51,P,2);line([n*15,-20,n*15,24],1,G)}
- eave(32,-22);line([-27,-9,27,-9],4)
- }
- if(stage===7)crest(0,3,.8)
+ let p=[-12,3,-8,-4,-2,-7,6,-6,13,2,7,5,-7,5]
+ poly(p,tone,1,K);poly([-11,2,-7,-4,-2,-6,5,-5,1,-1],L,.7,D)
+ line([-4,2,2,0,6,-4],.8,P)
+ for(let i=0;i<4;i++)line([i*2,4,i*2+4,0],.8,G)
+ },j(.22))
+}
+function bank(x,y,s){
+ local(x,y,s,()=>{
+ for(let i=0;i<7;i++)scree(j(24),j(5),.3+r()*.8)
+ for(let i=0;i<22;i++){let u=j(31);line([u,4,u+j(3),-1,u+j(9),-r()*16],.5+r(),i%3?D:G)}
  })
 }
-function scenery(){
- if([1,4,7].includes(stage))rect(0,110,450,545,[1,7].includes(stage)?D:G)
- if(stage===6)rect(0,110,450,545,L)
- for(let n=0;n<300;n++){
- let x=r()*450,y=110+r()*545
- if(!stage){
- for(let i=0;i<4;i++)line([x,y,x+j(6),y-r()*8],.75,M)
- }else if(stage===1)line([x,y,x-11,y+30],.6,G)
- else if(stage===2){let w=r()*16;line([x-w,y,x+w,y],1,L)}
- else if(stage===3)line([x,y,x+12,y-5,x+31,y-4],1,M)
- else if(stage===4){let p=[x,y,x+j(23),y-20,x+24,y-15,x+18,y+13];poly(p,D,1.3,L);hatch(p,x-20,y-21,45,39,K)}
- else if(stage===5){line([x-7,y-4,x+7,y+4],1.5,M);dot(x+7,y+4,2,M)}
- else if(stage===6){for(let i=0;i<3;i++)line([x-24,y+i*3,x-7,y+i*3,x,y-6+i*3,x+14,y-6+i*3],1,P)}
- else{let p=[];for(let i=0;i<25;i++)p.push(x+i*3,y+sin(i*.25)*4);line(p,.8,n%3?G:L)}
+function stoneLight(x,y,s){
+ local(x,y,s,()=>{
+ poly([-10,2,-8,-3,-4,-5,-3,-15,3,-15,4,-5,7,-4,10,2],D,1.3)
+ line([-4,-3,-1,-11],1.3,P)
+ box(-7,-25,14,12,P,2)
+ line([0,-25,0,-13],1.2)
+ poly([-14,-24,-7,-28,0,-35,7,-28,14,-24],K,1.4)
+ line([-9,-26,0,-31,8,-26],1,P);ring(0,-36,2.8,D)
+ })
+}
+function reedBoat(x,y,s,sail){
+ local(x,y,s,()=>{
+ poly([-29,-7,-16,-3,18,-4,33,-9,20,3,-19,3],K,1.5)
+ line([-21,-3,0,0,22,-4],1,P)
+ if(sail){
+ line([-5,-4,-5,-40],2)
+ let p=[-4,-37,11,-25,18,-10,-4,-7]
+ poly(p,P,1.5);hatch(p,-4,-37,24,31,M,4)
+ for(let i=0;i<3;i++)line([-3,-12-i*7,15-i*4,-14-i*6],1)
+ }else{
+ carve([-15,-4,-12,-13,-6,-17,5,-17,12,-12,14,-4],D,1.5)
+ line([-6,-4,-4,-13,2,-15,8,-13,11,-4],1.3,P)
+ line([13,-18,23,7],1.6)
  }
- for(let side of [10,439])for(let y=173;y<715;y+=109){
- if(!stage)bamboo(side,y,.87)
- if(stage===1){pine(side,y,.96);house(side,y,.53)}
- if(stage===2){line([side,y-114,side,y],12,G);for(let i=0;i<7;i++)box(side-8,y-i*16,16,14,L,1)}
- if(stage===3)for(let i=0;i<5;i++){let u=y-i*23;poly([side-8,u,side+5,u-38,side+11,u-11,side+5,u+6],W,1,G)}
- if(stage===4)line([side,y-109,side+j(10),y-64,side+j(12),y],3,P,3)
- if(stage===5){line([side,y-100,side+4,y+10],3,D);skull(side,y,.84)}
- if(stage===6)pagoda(side,y,.53,4)
- if(stage===7)crest(side,y,.8)
+ for(let i=0;i<5;i++)line([-19+j(8),6+i*2.5,12+j(13),6+i*2.5],.9,i%2?G:W)
+ })
+}
+function archBridge(x,y,s){
+ local(x,y,s,()=>{
+ let p=[],q=[]
+ for(let i=-5;i<=5;i++){
+ let h=i*i*.69;p.push(i*8,h-10);q.unshift(i*8,h+2)
+ }
+ let arc=p.concat(q)
+ poly(arc,D,1.6)
+ for(let i=-5;i<=5;i++){
+ let u=i*8,v=i*i*.69
+ line([u,v-10,u*.95,v+1],1,L)
+ if(i%2){line([u,v-9,u,v-20],2);dot(u,v-21,2)}
+ }
+ line(p,2.1);line(p.map((v,i)=>i%2?v-7:v),1.4)
+ })
+}
+// 嵌入纸纹的山峦：背阴侧排线，坡脚留出雾带
+function ridges(y,h,tone,shade){
+ for(let i=-1;i<9;i++){
+ let x=i*60+j(22),v=y-h*(.35+r()*.65)
+ let p=[x-68,y,x-41,v+(y-v)*.75,x-19,v+14,x-7,v+9,x,v,x+16,v+14,x+24,v+18,x+57,y]
+ poly(p,tone,.8,shade,2)
+ for(let k=0;k<18;k++){
+ let u=r(),d=(y-v)*u
+ line([x+d*.46+j(4),v+d,x+d*.46-6,v+d+6,x+d*.4-14,v+d+12],.8,shade,1.1)
+ }
  }
 }
-function lane(points){
- let route=points.flatMap(p=>[p.x,p.y])
- c.lineJoin='round';c.lineCap='round'
- line(route,52,K,1.3);line(route,48,stage===3?M:L,1)
- if(stage===3||stage===6)line(route,42,W,.8)
- if(stage===7)line(route,39,P,2)
+function timberWell(){
+ let p=[-17,8,1,4,18,8,16,19,0,23,-17,18]
+ carve(p,D,1.2);waterOval(0,7,17,6,K,2);waterOval(0,7,12,3,null,1.3,P)
+ for(let side of [-1,1]){line([side*12,5,side*12,-15],3);line([side*12+1,5,side*12+1,-15],.8,P)}
+ eave(26,-15);line([-13,-7,17,-7],3);line([0,-6,0,4],1.3)
+ box(16,5,7,9,D);line([19,-7,19,5],1.2)
+}
+function bellTower(){
+ mirrorInk(()=>{box(14,-19,6,42,K);line([16,-18,16,20],1,P)})
+ eave(30,-16);eave(20,-23)
+ line([-25,22,24,22],4);line([-29,26,28,26],2)
+ line([0,-18,0,-6],2)
+}
+function bellBody(){
+ carve([-11,12,-8,5,-7,-5,-4,-10,3,-10,8,-5,9,6,12,12],K,1.8)
+ line([-8,7,8,7],1.4,P);line([-6,-4,6,-4],1,P)
+ ring(0,1,2.4,P);line([0,12,0,19],1.3);dot(0,20,2)
+}
+function burntTree(x,y,s){
+ local(x,y,s,()=>{
+ poly([-12,4,-5,-9,0,-24,-6,-39,1,-51,-1,-65,5,-53,0,-40,7,-25,4,-11,9,3],K,1)
+ line([1,0,2,-22,-2,-35],1.1,P)
+ for(let i=0;i<5;i++){
+ let v=-18-i*8,d=(i%2?-1:1)*(12+r()*13)
+ line([1,v,d*.54,v-4,d,v-17,d*1.5,v-21],2.8-i*.32)
+ line([d*.65,v-7,d*.72,v-20,d*.52,v-24],1.3)
+ }
+ })
+}
+function ironChain(x1,y1,x2,y2,sag){
+ let n=Math.ceil(Math.hypot(x2-x1,y2-y1)/9)
+ for(let i=0;i<=n;i++){
+ let q=i/n
+ local(x1+(x2-x1)*q,y1+(y2-y1)*q+sin(q*pi)*sag,1,()=>{
+ c.scale(1,i%2?.45:.84);ring(0,0,6,D,2.1);line([-3,-3,1,-4,4,-3],1.2,P)
+ },Math.atan2(y2-y1+cos(pi*q)*pi*sag,x2-x1))
+ }
+}
+function furnace(){
+ mirrorInk(()=>{
+ poly([10,16,16,-14,27,-26,23,5,29,19],K)
+ line([19,2,23,-17],1.3,L)
+ })
+ carve([-22,21,-20,-9,-12,-17,-10,-28,9,-28,11,-16,21,-9,23,21],D,2.2)
+ for(let y of [-26,-20,-10,18])line([-19,y,18,y],2)
+ poly([-14,13,-12,0,-6,-6,4,-7,12,0,15,13],K,1.6)
+ for(let i=-2;i<=2;i++)poly([i*5-3,12,i*5,1+j(4),i*5+3,12],P,.45)
+ for(let i=-2;i<=2;i++)line([i*5,-3,i*5,14],1.7)
+}
+function tomb(x,y,s){
+ local(x,y,s,()=>{
+ let slab=[-10,1,-9,-26,-5,-32,2,-35,9,-30,12,0]
+ carve(slab,G,1.5);poly([-9,-26,-4,-31,3,-30,6,-26,8,-2,-8,-2],L,1,D)
+ line([2,-31,-2,-25,1,-23,-3,-16],1)
+ for(let i=0;i<4;i++)line([2,-18+i*3,4,-18+i*3],1.2)
+ box(-14,-2,28,5,D,1.5)
+ },j(.25))
+}
+function skyIsle(x,y,s,gate){
+ local(x,y,s,()=>{
+ let p=[-32,-1,-22,-8,22,-8,32,0,17,9,11,23,4,16,-3,29,-13,12,-22,15]
+ carve(p,D,1.6);poly([-32,-1,-16,-10,20,-9,32,0,15,5,-14,5],P,1.5)
+ for(let i=0;i<6;i++)line([-18+i*7,5,-14+i*6,8+r()*10],1,P)
+ if(gate){
+ mirrorInk(()=>{box(11,-19,6,19,P,1.6);line([14,-17,14,-2],1,G)})
+ line([-21,-12,21,-12],2.6);eave(27,-21);eave(16,-27)
+ }else{
+ for(let i=0;i<3;i++){
+ let u=i*13-14,v=-12-j(9)
+ box(u-4,v,8,-v,G,1);line([u-2,v,u-2,-2],1.3,W);line([u-5,v,u+6,v],2)
+ }
+ }
+ })
+}
+function cloudBank(x,y,size,f){
+ local(x,y,size,()=>{
+ for(let h=0;h<4;h++){
+ let p=[-48,h*3,-19,h*3,-15,h*3-4,-4,h*3-5]
+ for(let i=0;i<17;i++){
+ let a=pi+i*.24,d=12-h*2
+ p.push(7+d*cos(a),d*sin(a)+h*2)
+ }
+ p.push(24,h*3,43+h*6,h*3)
+ line(p,h===0?1.8:.85,f,.4)
+ }
+ })
+}
+function abyssStone(x,y,s){
+ local(x,y,s,()=>{
+ carve([-12,12,-9,-26,3,-34,9,-19,6,-12,14,10,2,15],K,1.5)
+ line([-9,-24,-1,-18,1,-5,6,3,-2,12],1.2,L)
+ line([-5,-18,1,-22,3,-16],1,P)
+ for(let i=0;i<3;i++)waterOval(0,13+i*3,16+i*5,3,null,1,i%2?G:L)
+ })
+}
+// 每卷的底纹、边景和三处留白按实际地标排布
+function scenery(){
+ let dark=[1,4,7].includes(stage)
+ rect(0,110,450,545,[P,D,L,L,G,P,L,D][stage])
+ if(stage===0){
+ wash(.55,()=>{ridges(228,130,L,G);ridges(332,126,P,M)})
+ // 曲水从竹林后穿过，把三处河岸地标串起来
+ let river=[-20,176,102,212,175,257,310,262,425,342,285,395,163,448,36,529,95,600,226,618,339,575,475,639]
+ line(river,84,G,4);line(river,77,L,4)
+ for(let i=0;i<360;i++){let x=r()*450,y=114+r()*540;line([x,y,x+14,y-1,x+24,y],.7,i%2?W:M)}
+ for(let i=0;i<27;i++)wash(.46,()=>bank(r()*450,124+r()*500,.3+r()*.5))
+ for(let i=0;i<45;i++){
+ let x=r()*450,y=567+r()*86
+ line([x-13,y,x,y-2,x+18,y],.9,i%2?P:G)
+ }
+ for(let n of [0,1,2,3,4]){
+ let y=192+n*116
+ bamboo(8,y,.86);bamboo(444,y+33,.96)
+ }
+ for(let i=0;i<3;i++){pine(433-i*160,182,.54);bank(430-i*160,178,.67)}
+ }else if(stage===1){
+ wash(.78,()=>{ridges(263,175,G,L);ridges(486,224,D,G);ridges(645,204,G,M)})
+ // 灰白山雾衬出村舍，空地之间只露出层层屋檐。
+ wash(.3,()=>rect(0,110,450,545,L))
+ for(let col=0;col<3;col++)for(let row=0;row<6;row++){
+ let x=55+col*130+j(7),y=248+row*66
+ wash(.72,()=>{
+ pine(x-28,y+14,.47);house(x,y,.51)
+ for(let i=-1;i<=1;i++)rect(x+5*i-1.5,y-12,3,6,P)
+ })
+ }
+ for(let x of [3,442])for(let i=0;i<5;i++){
+ pine(x,220+i*112,1.16);if(i%2)house(x,242+i*112,.78)
+ }
+ for(let i=0;i<130;i++){
+ let x=r()*450,y=110+r()*545;line([x,y,x-6,y+13],.7,M)
+ }
+ }else if(stage===2){
+ wash(.6,()=>{ridges(265,162,P,G);ridges(478,168,P,G);ridges(655,144,P,M)})
+ // 城垛、缺砖、剥落墙缝
+ for(let x of [-6,295,414])for(let n=0;n<46;n++){
+ let y=108+n*12,u=x-(n%2)*10
+ for(let i=0;i<2;i++){
+ if(r()<.09)continue
+ let brick=[u+i*23,y,u+i*23+22,y,u+i*23+22,y+11,u+i*23,y+11]
+ poly(brick,r()<.6?M:L,1,G)
+ if(n%3===0)line([u+i*23,y+2,u+i*23+18,y+2],1,P)
+ }
+ }
+ for(let y of [134,261,394,540,624]){pine(17,y,.87);house(425,y,.58)}
+ wash(.36,()=>{for(let i=0;i<12;i++)pagoda(r()*410,206+r()*442,.39,2+i%4)})
+ // 残月和云带从檐后透出
+ ring(390,157,33,P,1,G);ring(391,157,30,null,.8,M)
+ cloudBank(399,174,.82,M)
+ }else if(stage===3){
+ rect(0,110,450,545,M)
+ for(let n=0;n<320;n++){
+ let x=r()*450,y=110+r()*545
+ line([x,y,x+11,y-2,x+27+r()*17,y-1],r()+.4,n%4?L:G)
+ }
+ for(let i=0;i<85;i++){
+ let x=r()*450,y=104+r()*550
+ let p=[x-28,y,x-10,y-12,x+13,y-10,x+27,y-1,x+17,y+5,x-13,y+6]
+ local(x,y+3,1,()=>line([-24,1,-13,5,17,5,26,-1],3,G))
+ poly(p,i%3?P:L,.8,G);line([x-21,y-2,x,y,x+6,y-7],1,W)
+ }
+ // 河面两岸用覆雪山石与错落冰柱，留出破冰的水道。
+ for(let x of [5,445])for(let y=129;y<681;y+=19+r()*41){
+ scree(x,y,1.7+r(),G)
+ for(let n=0;n<2+Math.floor(r()*3);n++){
+ let u=x+j(15),h=y+j(6),w=.42+r()*.9
+ local(u,h,w,()=>{
+ let p=[-9,1,-6,-18,3,-25-r()*18,7,-12,9,2]
+ poly(p,P,1.3,G);poly([p[4],p[5],6,-11,7,0,1,-2],L,1,M)
+ line([-5,-16,0,-21,2,-32],1.45,W)
+ },j(.75))
+ }
+ line([x-20,y-3,x,y-7,x+17,y-4],3.4,W)
+ }
+ }else if(stage===4){
+ rect(0,110,450,545,D)
+ for(let y=106;y<690;y+=39)for(let x=-18;x<496;x+=49){
+ let h=y+j(6),u=x+j(7)
+ let p=[u-25,h,u-17,h-17,u+11,h-22,u+25,h-6,u+20,h+16,u-11,h+19]
+ carve(p,r()>.6?G:D,1.7,5)
+ line([u-22,h-1,u-15,h-15,u+10,h-20],1.2,M)
+ }
+ for(let i=0;i<10;i++){
+ let p=[],x=r()*450,y=110+r()*545
+ for(let n=0;n<9;n++){x+=j(35);y+=15;p.push(x,y)}
+ line(p,7,K);line(p,3,P);line(p,1,W)
+ }
+ for(let y=114;y<675;y+=124){
+ ironChain(7,y,18,y+124,6);ironChain(435,y-18,445,y+106,7)
+ }
+ ironChain(-10,158,168,111,24);ironChain(261,626,465,517,26)
+ }else if(stage===5){
+ wash(.7,()=>{ridges(216,132,L,G);ridges(537,163,L,M)})
+ for(let i=0;i<170;i++){
+ let x=r()*450,y=110+r()*545
+ local(x,y,.45+r()*.51,()=>{
+ if(i%5===0)tomb(0,10,.84)
+ else if(i%6===0)skull(0,0,.6)
+ else if(i%3===0){line([-8,0,9,0],3,M);for(let s of [-1,1])for(let a of [-1,1])dot(9*s,1.5*a,2,G)}
+ else{line([-20,0,-4,-1,12,0],.9,M);line([-13,3,21,4],1,M)}
+ },j(.63))
+ }
+ for(let x of [12,439])for(let y of [213,358,485,644]){burntTree(x,y,1.26);bank(x,y,.77)}
+ }else if(stage===6){
+ wash(.8,()=>{ridges(372,222,P,M);ridges(638,246,P,M)})
+ for(let i=0;i<57;i++)cloudBank(r()*450,114+r()*539,.44+r()*.9,i%3?W:M)
+ for(let i=0;i<12;i++){
+ let x=r()*450,y=110+r()*545
+ wash(.43,()=>{skyIsle(x,y,.55,false);pagoda(x,y-6,.38,4)})
+ }
+ for(let x of [3,438])for(let y of [207,375,513,654]){cloudBank(x,y,1.3,G);pagoda(x,y,.68,3)}
+ }else{
+ for(let i=0;i<107;i++){
+ let p=[]
+ for(let n=0;n<=47;n++){let x=n*10;p.push(x,114+i*5.25+sin(n*.39+i*.02)*9+sin(i*.52+n*.2)*4)}
+ line(p,i%6===0?2:1,i%3?G:K,.9)
+ }
+ for(let i=0;i<26;i++)wash(.64,()=>crest(r()*450,123+r()*535,.5+r()*.8))
+ for(let x of [9,445])for(let y of [209,361,496,642]){crest(x,y,1.17);abyssStone(x,y,1.05)}
+ }
+ // 网点与纸纤维透出，保留明暗的层次
+ wash(dark?.12:.19,()=>c.drawImage(paper,0,0,450,800))
+ for(let i=0;i<60;i++){
+ let x=r()*450,y=110+r()*545
+ for(let v=0;v<5;v++)for(let h=0;h<6;h++)dot(x+4*h+v%2*2,y+3*v,(5-v)*.17,dark?G:M)
+ }
+}
+function landmark(i){
+ let p=landmarks[i]
+ local(p.x,p.y,1,()=>{
+ if(stage===0){
+ if(!i){bank(0,23,.9);bamboo(-12,22,.43);stoneLight(6,20,1.26)}
+ if(i===1){archBridge(0,2,1.04);bank(-30,18,.43);bank(30,16,.47)}
+ if(i===2){bamboo(22,14,.39);bank(24,11,.48)}
+ }else if(stage===1){
+ if(!i){
+ pine(-22,28,.71);house(2,19,.83);bank(5,22,.87)
+ for(let n=0;n<2;n++)line([-26,-12-n*9,2,-8-n*9,32,-12-n*9],1.3,W)
+ for(let i=-2;i<=2;i++)rect(i*8+1,0,2,8,W)
+ }
+ if(i===1){waterOval(0,24,37,7,G);timberWell();bank(-21,26,.49)}
+ if(i===2){pine(-9,25,.68);stoneLight(12,21,1.15);bank(0,25,.77)}
+ }else if(stage===2){
+ if(!i){bank(1,26,.93);pagoda(0,27,.47,3)}
+ if(i===1){bank(6,25,.92);bellTower()}
+ if(i===2){
+ pine(19,21,.63);stoneLight(-16,18,.95)
+ carve([-12,21,-9,7,8,7,13,21],D);box(-13,0,26,8,D);line([-16,0,16,0],2)
+ for(let n=-1;n<=1;n++)line([n*5,1,n*6,-11],1.6)
+ bank(-2,24,.6)
+ }
+ }else if(stage===3){
+ if(!i){
+ for(let s of [-1,1])local(0,0,1,()=>{
+ c.scale(s,1)
+ poly([4,6,9,-4,34,-4,34,10,10,10],D,1.7)
+ for(let j=0;j<3;j++)box(11+j*8,-8,6,14,L,1)
+ line([21,10,21,22],4);line([21,-8,21,-20],2.5);line([12,-16,36,-16],2)
+ line([8,-8,33,-8],3,W)
+ })
+ }else if(i===1){burntTree(-6,15,.63);scree(6,19,1.6);line([-11,14,4,11,14,14],3,W)}
+ }else if(stage===4){
+ if(i===0)furnace()
+ if(i===1){ironChain(-25,-27,3,11,4);ironChain(26,-26,3,11,4);ring(3,11,13,K,2);ring(3,11,9,null,2,P);line([3,5,-1,13,5,11,2,17],2,W)}
+ if(i===2){for(let n=0;n<8;n++)scree(j(21),12+j(6),.9);poly([-22,9,-10,-12,0,-5,11,-25,25,14],K);line([12,-18,8,0,14,5,12,14],2.6,W)}
+ }else if(stage===5){
+ if(!i){burntTree(-13,21,.75);tomb(3,21,1.08);skull(16,20,.64);bank(0,26,.7)}
+ if(i===1){line([-13,24,-9,-28],3);bladeInk(1.1);bank(0,24,.87);skull(-10,17,.73)}
+ if(i===2){discWheel(0,7,1,19);for(let a of [-.35,.3])local(1,15,1.45,()=>bladeInk(),a);skull(-16,19,.78)}
+ }else if(stage===6){
+ if(i===0)skyIsle(0,1,.92,true)
+ if(i===1){skyIsle(0,5,.77,false);cloudBank(-4,13,.76,G)}
+ if(i===2){skyIsle(0,10,.74,false);pagoda(0,6,.37,3)}
+ }else{
+ if(i===0){abyssStone(-6,6,.94);abyssStone(14,15,.53)}
+ if(i===1){waterOval(0,0,31,15,K,2);for(let n=0;n<3;n++)waterOval(0,1+n*4,29+n*2,16,null,1,L)}
+ if(i===2){crest(0,4,.77);crest(14,15,.54)}
+ }
+ })
+}
+// 路面中轴仅供落笔，怪物仍沿 trace() 原路移动。两条路线先一起描边再填充。
+function laneSpine(points){
+ let p=[points[0].x,points[0].y]
+ for(let i=1;i<points.length;i++){
+ let a=points[i-1],b=points[i],d=points[i+1]
+ let dx=(b.x-a.x)/66,dy=(b.y-a.y)/66
+ for(let n=1;n<=3;n++){
+ let drift=j(stage===2||stage===6?1:2.3)
+ p.push(a.x+dx*n*16+dy*drift,a.y+dy*n*16-dx*drift)
+ }
+ if(!d)p.push(b.x,b.y)
+ else{
+ let vx=(d.x-b.x)/66,vy=(d.y-b.y)/66
+ p.push(b.x-dx*12,b.y-dy*12,b.x+(vx-dx)*3,b.y+(vy-dy)*3,b.x+vx*12,b.y+vy*12)
+ }
+ }
+ return p
+}
+function laneMarks(points){
  for(let i=0;i<points.length-1;i++){
  let p=points[i],q=points[i+1]
  local(p.x,p.y,1,()=>{
- for(let n=0;n<15;n++){let x=n*4.5;line([x,22,x+4,17+j(3)],.72,G)}
- if(!stage)for(let a=0;a<5;a++){let x=a*13,y=j(14);line([x,y,x+7,y-2,x+11,y+1],1,M)}
- if(stage===1)for(let v=0;v<3;v++){let x=v*22;line([x,-20,x,1,x+11,1,x+11,20],.85,G);line([x,1,x+22,1],1,G)}
- if(stage===2||stage===6){line([0,-20,0,20],1,G);line([0,0,66,0],1,M);for(let a of [-1,1])line([0,a*17,66,a*17],1,G)}
- if(stage===3){
- if(i%5<2){for(let a=0;a<5;a++)line([a*13,-20,a*13+10,0,a*13-3,20],1,M)}
- else for(let v=0;v<66;v+=11){box(v,-19,10,38,L,.9,G);dot(v+4,-14,1);dot(v+4,14,1)}
+ let stone=stage===2||stage===6,ice=stage===3&&i%5<2
+ for(let side of [-1,1])local(0,0,1,()=>{
+ c.scale(1,side)
+ for(let n=0;n<14;n++){
+ let x=12+r()*42,y=20+j(2)
+ line([x,y,x+2,y-2-r()*3],.5+r()*.55,stage===4?D:G,.45)
  }
- if(stage===4||stage===5)for(let a=0;a<4;a++)line([a*16,-17,a*16+5,-9,a*16-2,6,a*16+5,19],1,M,1.5)
- if(stage===7)for(let a=0;a<5;a++)line([a*13,-9,a*13+8,0,a*13,10],1,M)
- line([25,-6,34,0,25,6],2,K)
+ line([11,18,24,18+j(1),44,18,53,18+j(1)],.8,stone?G:M)
+ for(let n=0;n<(stage===0?2:4);n++){
+ let x=19+r()*29,y=26+j(1.8)
+ if(stage===0||stage===5){
+ for(let z=0;z<3;z++)line([x,y-1,x+j(2),y+2,x+j(6),y+3+r()*5],1,D,.25)
+ }else if(stage===3||stage===7)line([x-4,y,x+3,y+1],1.2,W)
+ else if(stone||stage===4)dot(x,y,1+r(),D)
+ else scree(x,y,.15+r()*.16,G)
+ }
+ })
+ for(let a=0;a<22;a++)dot(r()*66,j(17),r()*.74,M)
+ if(!stage){
+ // 卵石、土路车辙和浅印
+ for(let side of [-1,1])line([0,side*11,25,side*12+j(1),66,side*11],1,L)
+ for(let n=0;n<6;n++){
+ let x=9+r()*48,y=(n%2?1:-1)*(10+r()*5)
+ poly([x-3,y,x,y-2,x+4,y,x+1,y+1],L,.5,M)
+ }
+ if(i===2||i===13)for(let a=0;a<6;a++){
+ let v=a*8+9
+ poly([v,-18,v+7,-19,v+7,19,v,18],L,1,G)
+ for(let side of [-1,1])dot(v+4,side*13,1.1)
+ }
+ }else if(stage===1){
+ for(let v=0;v<3;v++){
+ let x=v*22
+ line([x,-19,x,0,x+10,0,x+10,19],.95,G)
+ line([x+1,-17,x+1,-3],1.3,P)
+ line([x,0,x+22,0],1,G)
+ }
+ if(i%3===0)waterOval(19,-9,8,2,null,.9,P)
+ }else if(stone){
+ for(let x of [1,33]){line([x,-18,x,18],1,M);line([x+2,-17,x+2,16],1,W)}
+ if(stage===2){
+ line([1,-8,14,-10,22,-16],.8,M);line([14,-10,15,-15],.7,M)
+ if(i%2)line([42,18,47,11,45,5,56,3],.8,G)
+ }else{
+ for(let side of [-1,1])line([0,side*13,12,side*13,12,side*9,16,side*9,16,side*14,66,side*14],1,M)
+ }
+ }else if(stage===3){
+ if(ice){
+ line([2,-15,17,-5,28,-9,39,3,52,6,58,16],1.2,M)
+ line([28,-9,31,-16,44,-12],1,M)
+ for(let n=0;n<3;n++)line([16+n*15,13,27+n*15,-8],1.5,L)
+ }else for(let x=0;x<66;x+=11){
+ poly([x,-18,x+10,-18,x+10,18,x,18],L,.8,G)
+ line([x+3,-16,x+3,9],1,P)
+ for(let k of [-1,1])dot(x+5,14*k,1.15,D)
+ }
+ }else if(stage===4){
+ for(let x of [6,39]){
+ line([x,-19,x+6,-11,x+4,7,x-1,18],1.3,G)
+ for(let side of [-1,1]){line([x,side*15,x+28,side*15],1.8,G);dot(x+14,side*12,1.5,D)}
+ }
+ }else if(stage===5){
+ for(let side of [-1,1]){
+ line([0,side*10,21,side*9,42,side*12,66,side*10],1.7,M)
+ for(let a=0;a<5;a++){let x=r()*58;line([x,side*10,x+5,side*8],1,G)}
+ }
+ for(let x of [15,24,43,52])line([x,-3,x+3,2],1.4,M)
+ }else{
+ for(let side of [-1,1])for(let n=0;n<3;n++){
+ let y=side*(11+n*3)
+ line([0,y,13,y-2,30,y+2,48,y-1,66,y],n===1?1.35:.7,n===1?G:M,.75)
+ }
+ }
+ // 保留来敌方向，避开起点和墨核的外沿
+ if(i%2===0||i===points.length-2){
+ let x=i===0?35:i===points.length-2?28:32
+ poly([x-5,-5,x+5,0,x-5,5,x-2,0],D,.6,D,.25)
+ }
  },Math.atan2(q.y-p.y,q.x-p.x))
  }
 }
-function drawMap(){return layer(()=>{
- seed=497+stage*315
- c.drawImage(paper,0,0,450,800)
- scenery()
- if(altRoad)lane(altRoad.slice(0,5))
- lane(road)
- for(let p of landmarks)landmark(stage,p.x,p.y,.95)
- for(let {x,y} of pads){
- local(x,y,1,()=>{
- let p=[-21,-14,-15,-20,15,-20,21,-14,21,14,15,20,-15,20,-21,14,-21,-14]
- hatch([-21,15,19,13,26,24,-15,24],-24,13,51,15,G,3)
- if(stage===2||stage===4)box(-21,-19,42,38,P,1.25)
- else if(stage===3||stage===7)ring(0,0,21,P,1.5)
- else poly(p,P,1.3,D)
- if(stage===1||stage===4||stage===5)for(let i of [-1,1])for(let k of [-1,1])dot(i*14,k*13,1.5,G)
- if(stage===6)poly([0,-18,18,0,0,18,-18,0],null,1,M)
- line([-7,0,7,0],1.6,G);line([0,-7,0,7],1.6,G)
- })
- }
- let b=road[end]
- for(let a of altRoad?[road[0],altRoad[0]]:[road[0]]){ring(a.x,a.y,23,K);txt('潮',a.x,a.y,23,P)}
- ring(b.x,b.y,29,P,2);ring(b.x,b.y,25,K);txt('核',b.x,b.y,26,P)
- line([15,110,435,110],2);line([15,655,435,655],2)
-})}
-function weather(t){
- if(prefs.light)return
- seed=737
- c.save();c.globalAlpha=.55
- for(let i=0;i<[17,67,18,45,30,17,23,24][stage];i++){
- let x=r()*450,y=r()*545,u=t*(.45+r()*.9)
- if(stage===0){
- local(x+sin(u)*18,110+(y+u*16)%545,1,()=>poly([-6,0,2,-2,8,0,0,1],G,0),u)
- }else if(stage===1){
- x=(x-t*80%450+450)%450;y=110+(y+t*295)%545;line([x,y,x-6,y+19],.95,W,.15)
- }else if(stage===2||stage===6){
- c.globalAlpha=stage===2&&misty()?.48:.21
- x=(x+u*24)%650-100
- for(let k=0;k<6;k++)line([x,y+110+k*3,x+60,y+106+k*3,x+150,y+110+k*3],3,W)
- }else if(stage===3)dot(x+sin(u)*12,110+(y+u*40)%545,1+r()*1.7,i%2?W:M)
- else if(stage===4||stage===5){let v=655-(y+u*32)%545;line([x,v,x+3,v+6],1.6,stage===4?W:G)}
- else {let v=y+sin(u)*7+110;line([x-9,v,x,v-4,x+10,v],1.4,W)}
- }
+function inkRoad(){
+ let lanes=altRoad?[altRoad.slice(0,5),road]:[road]
+ let spines=lanes.map(laneSpine)
+ c.save();c.lineJoin='round';c.lineCap='round'
+ let face=[P,L,P,W,L,P,W,P][stage]
+ for(let [width,tone,rough,drop] of [[51,D,1.5,3],[49,K,1.5,0],[46,stage===7?W:M,1,0],[42,face,.86,0]])
+ for(let p of spines)local(0,drop,1,()=>line(p,width,tone,rough))
+ for(let points of lanes)laneMarks(points)
  c.restore()
 }
-function misty(){return stage===2&&g.clock%12>9}
-function tower(k,col,time=0){
- poly([-22,17,-14,8,-11,-9,11,-9,15,8,22,17,0,22],K)
- for(let i=0;i<6;i++)line([-13+i*5,14,-10+i*4,3],1,G)
- line([-19,15,0,18,18,15],1.5,P)
- if(k===4){
- poly([-6,-24,6,-24,5,-16,15,-5,10,4,-10,4,-15,-5,-5,-16],P,2)
- poly([-12,-7,0,-4,12,-7,8,2,-8,2],col);dot(0,-11,3,K)
- }else if(k===5){
- poly([-12,-3,0,-27,14,-21,9,1],D,3);ring(7,-24,9,P,2);ring(7,-24,6,K)
- ring(-6,-2,10,P,3);ring(-6,-2,4,K)
- }else if(k===6){
- local(0,-10,1,()=>{for(let i=0;i<4;i++){poly([0,0,3,-20,13,-15,7,-12],col,2);c.rotate(pi/2)}ring(0,0,5,K)},time*1.6)
- }else if(!k){
- line([-20,-2,-12,-13,0,-19,12,-13,20,-2],4)
- line([-20,-2,0,3,20,-2],1,P)
- line([0,5,0,-23],3,P);poly([-5,-16,0,-27,5,-16],K)
+function foundation(x,y){
+ local(x,y,1,()=>{
+ let round=[0,3,7].includes(stage),w=stage===6?21:19,cut=stage===4?7:4
+ let p=stage===6?[0,-21,19,-10,20,10,0,21,-20,10,-19,-10]:
+ [-w+cut,-17,w-cut,-17,w,-17+cut,w,17-cut,w-cut,17,-w+cut,17,-w,17-cut,-w,-17+cut]
+ for(let dz of [4,0])local(0,dz,1,()=>{
+ let tone=dz?G:stage===3?W:P
+ if(round)waterOval(0,0,20,18,tone,1.45,D)
+ else poly(p,tone,1.4,D)
+ })
+ if(round){
+ waterOval(0,0,16,14,null,.9,M)
+ if(stage===7)for(let n=0;n<8;n++)local(0,0,1,()=>line([0,13,0,17],1.5,D),n*pi/4)
+ if(stage===3)poly([-15,1,-8,-12,8,-12,15,0,8,12,-8,12],null,1,M)
+ }else if(stage===6)poly([0,-15,14,-7,14,7,0,15,-14,7,-14,-7],null,.94,M)
+ else{
+ for(let h of [-1,1])for(let v of [-1,1]){
+ if(stage===4)dot(12*h,10*v,1.5,D)
+ else line([9*h,13*v,15*h,13*v,15*h,7*v],1.3,G)
+ }
+ if(stage===5)line([-15,-16,-9,-8,-12,-5],1.1,G)
+ }
+ let a=j(.8)
+ line([-6,0,6,a],1.65,G,.24);line([0,-6,a,6],1.65,G,.24)
+ })
+}
+// 选中塔牌时加深空位角标，不增加按钮或修改命中区。
+function openFoundations(){
+ if(sel<0)return
+ printBlock(598,()=>{
+ for(let p of pads)if(!g.towers.some(t=>t.pad===p))local(p.x,p.y,1,()=>{
+ for(let side of [-1,1])for(let h of [-1,1]){
+ let corner=[side*13,h*22,side*22,h*22,side*22,h*13]
+ line(corner,4.2,P,.16);line(corner,2.15,K,.14)
+ }
+ line([-7,0,7,0],2.7);line([0,-7,0,7],2.7)
+ })
+ })
+}
+function sealsOnRoad(){
+ for(let p of altRoad?[road[0],altRoad[0]]:[road[0]])local(p.x,p.y,1,()=>{
+ for(let i=0;i<13;i++){
+ let a=pi*2*i/13
+ local(0,0,1,()=>poly([-5,-17,-5,-23,1,-27-r()*4,1,-22,6,-25,5,-17],D,1),a)
+ }
+ ring(0,0,21,P,1.8);ring(0,0,18,K,1.3)
+ txt('潮',0,0,21,P)
+ })
+ let p=road[end]
+ local(p.x,p.y,1,()=>{
+ for(let i=0;i<8;i++)local(0,0,1,()=>poly([-7,-22,0,-32,7,-22],P,1.8),i*pi/4)
+ ring(0,0,26,P,2);ring(0,0,22,K,1.2);ring(0,0,19,null,1,L)
+ txt('核',0,0,24,P)
+ })
+}
+function drawMap(){
+ if(landscapePage===stage&&landscapePlate)return landscapePlate
+ let plate=layer(()=>printBlock(497+stage*315,()=>{
+ c.drawImage(paper,0,0,450,800)
+ c.beginPath();c.rect(0,110,450,545);c.clip()
+ scenery()
+ landmarks.forEach((_,i)=>landmark(i))
+ inkRoad()
+ for(let p of pads)foundation(p.x,p.y)
+ sealsOnRoad()
+ line([0,111,450,111],2);line([0,654,450,654],2)
+ }))
+ landscapePage=stage;landscapePlate=plate
+ return plate
+}
+// 动态层位于建筑和敌人下方。精简模式保留静止的船、旗、钟和海眼。
+function weather(t){
+ let still=prefs.light
+ if(still)t=0
+ printBlock(749+stage,()=>{
+ let at=(index,paint)=>{let {x,y}=landmarks[index];local(x,y,1,paint)}
+ if(stage===0||stage===3)at(2,()=>{
+ local(sin(t*.74)*3,sin(t*2)*1.6,.91,()=>reedBoat(0,7,1,stage===3),.055*sin(t*1.6))
+ })
+ if(stage===2)at(1,()=>local(0,-3,1,bellBody,.18*sin(t*2.6)))
+ if(stage===5)at(1,()=>{
+ let wave=sin(t*3)*4
+ poly([-9,-26,4,-24,14,-26+wave,28,-23+wave,22,-17,30,-11+wave,16,-13+wave,11,-9,-11,-12],K,1.5)
+ line([-8,-23,3,-21,15,-23+wave,24,-21+wave],1,P)
+ line([10,-22,6,-14,16,-18+wave],1.5,P)
+ })
+ if(stage===7){
+ at(1,()=>{
+ c.scale(1,1-.88*Math.max(0,cos(t*1.25))**44)
+ inkEye(0,0,2.02,sin(t*.85)*2)
+ })
+ at(2,()=>{
+ for(let i=0;i<3;i++){
+ let u=sin(t*1.7+i)*7
+ local(-15+i*13,13,.94,()=>{
+ poly([-6,0,-8,-15,u-3,-30,u+7,-37,u+3,-30,u+1,-20,5,-10,5,1],K,1.3)
+ line([-4,-3,-5,-15,u,-28],1.4,L)
+ for(let v=0;v<3;v++)dot(-2+v,-6-v*5,1.3,P)
+ },i*.31-.33)
+ }
+ })
+ }
+ if(still)return
+ if(stage===0)for(let i=0;i<7;i++){
+ let p=(i/7+t*.29)%1
+ wash(1-p,()=>waterOval(i*66+14,i%2?593:632,p*19,p*4,null,1.3,W))
+ }
+ if(stage===1)for(let i=0;i<12;i++){
+ let p=(i/12+t*.91)%1
+ wash(1-p,()=>waterOval(13+i*38,158+(i*113)%455,p*14,p*3,null,1.2,W))
+ }
+ if(stage===2||stage===4)at(stage===2?2:0,()=>{
+ for(let i=-1;i<2;i++){
+ let p=[]
+ for(let n=0;n<15;n++)p.push(i*5+sin(n*.45-t*2+i)*(1+n*.27),-8-n*2.9)
+ wash(.48,()=>line(p,stage===2?1.15:2.7,stage===2?G:W,.25))
+ }
+ })
+ if(stage===1)at(0,()=>{
+ for(let i=0;i<5;i++){
+ let y=-6+((t*42+i*9)%27)
+ line([-28+i*14,y,-29+i*14,y+4],1.2,W)
+ }
+ })
+ if(stage===7)for(let i=0;i<5;i++){
+ let x=35+i*95
+ for(let n=0;n<3;n++){
+ let y=172+((i*117+t*11)%385)+n*5
+ wash(.48,()=>line([x-26,y,x-8,y-3,x+sin(t+i)*15,y+2,x+32,y-1],1,W))
+ }
+ }
+ if(stage===6){
+ for(let i=0;i<7;i++){
+ let x=i%2?437:12,y=151+(i*93)%468+sin(i+t)*5
+ local(x,y,.49,()=>scree(0,0,1),t*.4)
+ }
+ for(let i=0;i<6;i++)wash(.52,()=>cloudBank((i*113+t*11)%610-85,135+i*94,.94,W))
+ }
+ // 颗粒的轨迹由固定编号求得，避免重新播种造成闪烁
+ for(let i=0;i<[19,86,9,63,30,16,14,22][stage];i++){
+ let x=i*137.51%450,y=i*81.27%545,u=t*(.53+(i*1.73)%1)
+ c.globalAlpha=.62
+ if(stage===0){
+ local(x+sin(u*2)*16,110+(y+u*22)%545,1,()=>poly([-6,0,0,-2,7,0,-1,1],D,.55,D),u+i)
+ }else if(stage===1){
+ x=(x-t*61%450+450)%450;y=110+(y+t*246)%545
+ line([x,y,x-5,y+18],.89,W,.14)
+ }else if(stage===2){
+ c.globalAlpha=misty()?.44:.15
+ x=(x+u*17)%680-124
+ for(let k=0;k<5;k++)line([x,y+110+k*3,x+64,y+106+k*3,x+142,y+110+k*3],3,W)
+ }else if(stage===3){
+ dot(x+sin(u*2)*9,110+(y+u*38)%545,.88+i%3*.64,i%4?W:G)
+ }else if(stage===4){
+ let v=655-(y+u*26)%545
+ local(x+sin(u*3)*6,v,1,()=>poly([0,-3,2,0,0,4,-1,0],i%4?P:K,0),u)
+ }else if(stage===5){
+ local(x+sin(u*2)*14,110+(y+u*21)%545,.82,()=>{
+ box(-3,-5,6,10,P,1,G);dot(0,0,1.5,G)
+ },sin(u*2+i)*2)
+ }else if(stage===6){
+ local(x,110+(y+u*8)%545,.65,()=>poly([0,-5,3,0,0,6,-3,0],W,.9,G),u)
  }else{
- poly([-16,1,-21,-17,-7,-5,0,-10,7,-5,21,-17,16,1,0,9],K)
- let p=[[],[-10,-7,-7,-21,-3,-15,1,-29,10,-11,8,-5,0,0],[0,-27,10,-12,0,1,-10,-12],[3,-26,-10,-9,-2,-9,-5,1,11,-15,3,-15]][k]
- poly(p,col,2);line([-2,-7,2,-14],1.6,W)
+ let v=y+sin(u*2)*4+110
+ line([x-11,v,x,v-3,x+12,v],1.1,W)
+ dot(x+sin(u)*8,v-4,1.5,L)
+ }
+ }
+ })
+}
+function misty(){return stage===2&&g.clock%12>9}
+// 万象重绘：局部坐标以塔脚上方为原点。只读战斗状态，抖动使用独立的固定笔种。
+function printBlock(key,paint){
+ let old=seed;seed=key
+ c.save();c.lineJoin='round';c.lineCap='round'
+ try{paint()}finally{c.restore();seed=old}
+}
+function mirrorInk(paint){
+ for(let side of [-1,1]){c.save();c.scale(side,1);paint(side);c.restore()}
+}
+// 阴面按刻刀方向留白，边沿破线
+function carve(p,tone=D,edge=1.8,spacing=3){
+ poly(p,tone,edge,K,.38)
+ let xx=[],yy=[]
+ for(let i=0;i<p.length;i+=2){xx.push(p[i]);yy.push(p[i+1])}
+ let x=Math.min(...xx),y=Math.min(...yy)
+ hatch(p,x,y,Math.max(...xx)-x,Math.max(...yy)-y,tone===P?M:G,spacing)
+}
+function inkShadow(w,y){
+ for(let i=0;i<5;i++){
+ let a=w*(1-Math.abs(i-2)*.17)
+ line([-a+j(2),y+i,a+j(2),y+i-1],i===2?2:1,i===4?M:G,.35)
  }
 }
-// 木刻塔身：二阶增设侧楼，三阶加重檐，两条分支分别挂旗或装甲
+function soot(x,y,radius,t,n=4){
+ if(prefs.light)return
+ for(let i=0;i<n;i++){
+ let a=(t+i/n)%1
+ dot(x+sin(4*a+i*7)*radius,y-a*12,(1-a)*1.6+.3,i%2?G:K)
+ }
+}
+function bladeInk(scale=1){
+ local(0,0,scale,()=>{
+ poly([-2,1,-3,-17,0,-26,3,-17,2,1],W,1.7)
+ poly([0,-23,0,0,2,0,2,-16],D,.5)
+ line([-6,-2,-3,0,3,0,6,-2],2.6);line([0,0,0,7],3);dot(0,7,2)
+ })
+}
+function iceShard(col){
+ poly([0,6,-8,-7,-4,-18,1,-25,8,-9],P,2)
+ poly([0,5,-2,-10,1,-23,7,-9],col,1)
+ line([-7,-7,-2,-10,7,-9],1.2);line([0,0,0,-8],1,W)
+}
+function fireTongue(col,t){
+ let sway=sin(t*7)*3
+ poly([-7,1,-10,-7,-5,-15,-4,-8,sway,-23+sin(t*9)*2,6,-10,9,-13,9,-4,5,2,0,4],col,2)
+ poly([-4,1,1,-11,4,0,0,3],W,1)
+}
+function discWheel(x,y,a,radius){
+ local(x,y,radius/9,()=>{
+ ring(0,0,9,K,1.6);ring(0,0,7,null,1.1,P)
+ for(let i=0;i<4;i++){line([-6,0,6,0],1,P,.15);c.rotate(pi/4)}
+ dot(0,0,3.6);dot(0,0,1.6,P)
+ },a)
+}
+function rampart(lv){
+ let w=13+lv*2
+ carve([-w,17,-w+4,7,w-4,7,w,17,0,21])
+ line([-w,13,0,16,w,13],1.4,P)
+ for(let i=-1;i<=1;i++)line([i*9,14,i*10,19],1.6)
+ if(lv>1)mirrorInk(()=>{
+ poly([12,10,12,-4,18,-9,21,14],K)
+ line([16,-3,17,10],1.4,P)
+ if(lv===3)poly([11,9,16,-11,23,-15,20,3,24,10],D,2)
+ if(lv===3)line([20,-10,16,6],1.4,P)
+ })
+}
+function bowArms(draw,heavy){
+ let w=heavy?22:19
+ mirrorInk(()=>{
+ poly([0,-5,10,-4,w,5,w-1,10,10,1,0,0],K,1.7)
+ line([2,-3,10,-2,w-2,6],1.2,P)
+ dot(11,-1,1.5,W)
+ line([w,8,0,10+draw*6],1.5)
+ })
+ line([0,13+draw*4,0,-14+draw*4],heavy?6:4)
+ line([0,10+draw*4,0,-14+draw*4],1.4,P)
+ poly([-5,-10+draw*4,0,-22+draw*4,5,-10+draw*4,0,-12+draw*4],heavy?K:P,1.8)
+}
+function barrel(col,heavy){
+ let w=heavy?11:8
+ carve([-w,-18,w,-18,7,5,-7,5],D,2.2)
+ line([-w+3,-16,-4,2],2,P)
+ for(let y of [-10,-4])line([-w,y,0,y+2,w,y],1.7)
+ ring(0,-19,w+1,P,2);ring(0,-19,w-2,K,1.5)
+ if(col!==K&&col!==P)ring(0,-19,w-4,col,1)
+ if(heavy)mirrorInk(()=>poly([5,-11,13,-15,10,-5,6,-2],P,1.5))
+}
+function rotor(col,t,n){
+ for(let i=0;i<n;i++)local(0,0,1,()=>{
+ poly([-1,-2,2,-18,10,-23,9,-12,4,-7,8,-7],K,1)
+ line([2,-6,5,-15,8,-20],1.4,P)
+ },t+i*2*pi/n)
+ ring(0,0,6,P,1.8);ring(0,0,4,col,1.3);dot(0,0,1.4)
+}
+// 塔牌和射程预览沿用相同兵器，纸面只使用黑白色
+function tower(k,col,time=0){
+ printBlock(340+k,()=>weapon({k,lv:1},time,col))
+}
+function weapon(t,time,col){
+ let {k,lv,path:branch}=t,a=branch===1,b=branch===2
+ let kick=(t.recoil||0)/.16,u=time+(t.x||0)*.013+(t.y||0)*.005
+ let aim=t.aim===undefined?(k===5?.49:0):t.aim+pi/2
+ let draw=Math.min(1,Math.max(0,1-(t.cd||0)*2.8))
+ inkShadow(19,17)
+ if(k!==5)rampart(lv)
+ if(k===0){
+ // 木架、绞轮与独立转动的弓床
+ mirrorInk(()=>{line([13,14,7,-6],5);line([13,12,8,-4],1.1,P)})
+ line([-13,10,12,3],3);discWheel(0,6,u*.4,8)
+ if(lv===3)eave(23,9)
+ local(0,-6,lv===1?.88:1,()=>{
+ if(a)for(let i of [-1,1])local(i*11,-4,.64,()=>bowArms(draw,false),i*.34)
+ if(lv===3&&!a)mirrorInk(()=>{poly([8,-1,10,-17,15,-20,14,-5],P,1.6);line([11,-5,13,-15],1)})
+ local(0,kick*4,b?1.1:a?.78:1,()=>bowArms(draw,b))
+ },aim)
+ }else if(k===1){
+ // 炉耳、炉篦与翻出的焰芯
+ mirrorInk(()=>{
+ ring(15,-3,6,P,2.6);ring(15,-3,3,K)
+ if(lv>1)poly([11,-5,16,-21,22,-24,17,-4],D,1.8)
+ if(a)local(16,-12,.46,()=>fireTongue(col,u))
+ })
+ if(lv===3)eave(24,7)
+ local(0,-9-kick*3,b?1.1:.9,()=>fireTongue(col,u))
+ carve([-16,-7,16,-7,13,6,7,12,-7,12,-13,6],K,2.2,4)
+ line([-17,-8,0,-6,17,-8],4);line([-15,-8,0,-6,15,-8],1.2,P)
+ for(let i=-2;i<=2;i++)line([i*5,-3,i*4,5],2,i%2?P:col)
+ if(b)ring(0,1,8,null,1.7,W)
+ soot(0,-23,10,u*.8)
+ }else if(k===2){
+ // 中央浮晶与分裂的石环
+ local(0,-4,1,()=>{
+ ring(0,0,16,null,4);ring(0,0,16,null,1,P)
+ for(let i=0;i<4;i++)local(0,0,1,()=>box(-3,-19,6,6,D,1.4),i*pi/2+u)
+ },u*.35)
+ mirrorInk(()=>{
+ if(lv>1||a)local(14,2,.66,()=>iceShard(P),.45)
+ if(lv===3)local(20,10,.55,()=>iceShard(col),.7)
+ })
+ local(0,-4+sin(3*u)*2-kick*3,b?1.2:1,()=>iceShard(col))
+ poly([-18,0,-6,7,0,3,6,7,18,0,11,13,-11,13],K)
+ line([-14,5,0,11,14,5],1.3,P)
+ }else if(k===3){
+ // 铜环、引雷针和随风摆动的纸符
+ carve([-9,13,-4,-21,4,-21,9,13],K)
+ for(let i=0;i<lv;i++)eave(17-i*3,7-i*8)
+ mirrorInk(()=>{
+ line([9,3,16,-9,16,-18],2.6);dot(16,-18,2.4)
+ if(a){
+ line([16,-11,21,-16,21,-24],2.5);ring(21,-24,3.3,P,1.6)
+ line([20,-23,12,-17,12,-21,4,-16],1.3,col)
+ }else if(b)poly([10,-6,12,-24,17,-29,17,-11],D,1.8)
+ local(16,-7,1,()=>{box(-3,0,6,12,P,1.4);line([-1,3,1,5,-1,7,0,9],1)},.23*sin(u*3))
+ })
+ line([0,-13,0,-31],3)
+ for(let i=0;i<2;i++)local(0,-14,1,()=>{c.scale(1,.45);ring(0,0,13,null,3)},sin(u*2+i*pi)*.5)
+ if(b){line([0,-33,0,-9],5);line([0,-33,0,-23],1.4,P)}
+ ring(0,-15,b?10:7,K,1.4)
+ poly([2,-25,-6,-13,-1,-13,-3,-5,6,-17,1,-17],col,1,P)
+ if(kick)line([-16,-18,-10,-13,-9,-18,0,-16,7,-12,11,-20,16,-18],1.6,col)
+ }else if(k===4){
+ // 枯枝祭坛与冒泡的蛊瓮
+ mirrorInk(()=>{
+ line([8,12,16,-3,15,-17,20,-24],3)
+ line([16,-5,22,-12,23,-18],2);line([16,-12,11,-20],1.8)
+ if(lv>1||a)local(19,-4,1,()=>{line([0,-4,0,5],1);skullInk(0,7,.39)},sin(u*3)*.28)
+ })
+ carve([-8,-12,8,-12,14,1,10,11,-10,11,-14,1],D,2)
+ box(-11,-15,22,5,K);line([-8,-13,7,-13],1.4,P)
+ ring(0,1,b?10:8,col,2)
+ skullInk(0,1,.58)
+ for(let i=0;i<3;i++){let q=(u*.8+i/3)%1;ring(sin(5*q+i*2)*6,-14-q*14,1+3*(1-q)+kick,i===1?col:P,1.4)}
+ if(lv===3)mirrorInk(()=>line([6,11,14,2,22,2,18,-4],2.3))
+ if(a)mirrorInk(()=>local(12,-14,.7,()=>{
+ line([0,4,0,-12],3);poly([-6,-7,0,-18,6,-7,0,-2],P,1.6);dot(0,-9,2.3,col)
+ },.38))
+ if(b)mirrorInk(()=>{poly([5,-9,13,-21,18,-22,13,-10],K);line([10,-11,15,-19],1.3,P)})
+ }else if(k===5){
+ carve([-18,12,-14,0,12,-1,20,13,0,18],D,2)
+ mirrorInk(()=>{
+ discWheel(13,10,kick*.36,lv===3?10:8)
+ if(lv>1)poly([6,7,15,-11,20,-3,12,9],P,2)
+ })
+ local(0,-2,1,()=>{
+ if(a||lv===3&&!b)mirrorInk(()=>local(13,kick*3,.72,()=>barrel(K,false),.33))
+ local(0,kick*6,lv===1?.92:1,()=>barrel(K,b||lv===3))
+ if(kick)soot(0,-24,9,u*3,6)
+ },aim)
+ }else{
+ line([-8,12,0,-17,8,12],5);eave(17,10)
+ if(lv>1)mirrorInk(()=>local(15,7,.85,()=>bladeInk(),.43))
+ local(0,-7,b?1.08:.96,()=>rotor(col,u*1.9+kick*.4,a?5:4))
+ if(lv===3)for(let i=0;i<3;i++){let q=u*2+i*pi*2/3;local(cos(q)*22,-4+sin(q)*12,.56,()=>bladeInk(),q+.5)}
+ if(b)local(0,-5,.9,()=>bladeInk(),-.16)
+ }
+}
+// 五座融合塔各有独立结构，配方编号与主副塔顺序无关
+function greatTower(t,time){
+ let f=t.fusion,u=time+(t.x||0)*.005,v=Math.max(t.recoil||0,t.partner?.recoil||0)/.16
+ let green=colors[4],wind=colors[6],bolt=colors[3]
+ inkShadow(23,17)
+ if(f===0){
+ // 焚天楼：层檐间穿出火舌，风轮驱动炉心
+ carve([-16,19,-6,-23,6,-23,16,19],K)
+ for(let i=0;i<4;i++){
+ let y=13-i*9,w=25-i*3
+ mirrorInk(()=>{local(w-6,y-4,.42,()=>fireTongue(i===3?F:P,u+i))})
+ eave(w,y)
+ }
+ local(0,-18,.83,()=>fireTongue(F,u))
+ local(0,2,.75,()=>rotor(wind,-u*2,4))
+ soot(0,-29,13,u)
+ }else if(f===1){
+ // 玄雷殿：倒悬冰峰、神门和倾斜的天雷环
+ mirrorInk(()=>{
+ local(16,4,1,()=>iceShard(P),.4)
+ local(12,11,.58,()=>iceShard(I),pi-.26)
+ })
+ poly([-23,2,0,8,23,2,13,13,0,22,-14,13],D,2)
+ line([-15,8,0,13,15,8],1.6,W)
+ for(let x of [-12,12])line([x,6,x,-17],5)
+ eave(24,-15);eave(13,-24)
+ local(0,-6+2*sin(u*3),1,()=>{
+ ring(0,0,11,K,2);ring(0,0,9,null,1.6,I)
+ local(0,0,1,()=>{c.scale(1,.32);ring(0,0,24,null,2.8);ring(0,0,23,null,1,P)},sin(u*2)*.45)
+ poly([3,-15,-8,1,-2,1,-5,13,8,-4,2,-4],bolt,1.4,W)
+ })
+ }else if(f===2){
+ // 百蛊阁：毒藤缠绕的骨弩
+ rampart(3)
+ mirrorInk(()=>{
+ line([8,16,21,8,17,-6,25,-19,20,-26],3.7)
+ line([18,-5,24,-4,26,-11],2)
+ local(12,-7,.69,()=>bowArms(1-v,false),.4)
+ for(let i=0;i<4;i++)poly([15,10-i*6,25,6-i*6,23,11-i*6],K)
+ })
+ local(0,-11,.95,()=>bowArms(1-v,true))
+ ring(0,1,14,K,1.5);ring(0,1,11,green,1.8)
+ skullInk(0,0,1);soot(0,-23,15,u*.7)
+ }else if(f===3){
+ // 天陨台：兽首炮口与环绕陨石
+ rampart(3)
+ mirrorInk(()=>{
+ local(14,-3,.75,()=>barrel(F,false),.58)
+ discWheel(17,12,v*.4,8)
+ })
+ local(0,v*6,1,()=>{
+ mirrorInk(()=>{poly([6,1,18,-5,22,-19,10,-12],K);line([10,-4,17,-10],2,P)})
+ local(0,4,1.15,()=>barrel(F,true))
+ mirrorInk(()=>{poly([0,2,16,-5,10,8,3,11],P,2);line([3,4,10,1],2.4)})
+ ring(0,7,5,K)
+ })
+ for(let i=0;i<3;i++){
+ let a=u*1.6+i*pi*2/3
+ local(cos(a)*22,-21+sin(a)*9,.42,()=>{fireTongue(F,u);ring(0,1,7,K,2)},a)
+ }
+ }else{
+ // 万剑宗：主剑立于山岩，六柄飞剑前后穿行
+ let orbit=front=>{
+ for(let i=0;i<6;i++){
+ let q=u*1.5+i*pi/3
+ if((sin(q)>0)!==front)continue
+ local(cos(q)*(22+v*4),sin(q)*10-1,.7+sin(q)*.12,()=>bladeInk(),cos(q)*.63)
+ }}
+ orbit(false)
+ carve([-23,18,-16,-2,-10,4,-5,-12,9,-5,12,3,18,-3,24,17,0,22],D,2)
+ line([-18,12,-6,7,5,12,20,9],2,P)
+ local(0,1-v*4,1.45,()=>bladeInk())
+ ring(0,1,6,wind,2);dot(0,1,2);orbit(true)
+ }
+}
+let joining=null,exhibitTime=0,lastExhibit=0
+function citadel(t,time){
+ printBlock(1807+t.k*17,()=>{
+ if(t.fusion!==undefined)greatTower(t,time)
+ else weapon(t,time,colors[t.k])
+ if(joining?.tower===t&&(mode==='ready'||mode==='fight')){
+ let q=(performance.now()-joining.start)/800
+ if(q>=1){joining=null;return}
+ c.globalAlpha=1-q
+ for(let i=0;i<12;i++)local(0,0,1,()=>{
+ let a=35-q*28
+ line([0,-a,2,-a-5,6,-a-9],2.4);dot(5,-a-12,1.5)
+ },i*pi/6+q*1.8)
+ }
+ })
+}
+
 function eave(w,y){
  poly([-w,y-6,-w*.64,y-2,0,y-11,w*.64,y-2,w,y-6,w-5,y+3,0,y+7,-w+5,y+3],K)
  for(let n=-3;n<=3;n++)line([n*w/6,y-4,n*w/5,y+1],1,G,.25)
  line([-w+3,y-2,-w*.68,y+1,0,y+4,w*.68,y+1,w-3,y-2],1,P,.25)
 }
-function citadel(t,time){
- let k=t.k,lv=t.lv,v=Math.max(t.recoil||0,t.partner?.recoil||0),a=t.aim||0,f=t.fusion
- let dx=-cos(a)*v*23,dy=-sin(a)*v*23
- seed=134+k*9
- if(lv>1){
- for(let side of [-1,1])local(18*side,4,.8,()=>{
- poly([-7,15,-6,-14,5,-14,8,15],D,2)
- for(let i=-3;i<=3;i+=3)line([i,-8,i,9],1,P)
- eave(12,-10)
+// 怪物木刻。骨面、眼纹和锁链也用于祭坛、首领披挂。
+function skullInk(x,y,s){
+ local(x,y,s,()=>{
+ poly([-9,-2,-8,-7,-3,-10,5,-9,9,-5,9,1,6,4,5,9,-5,9,-6,4,-9,2],P,2)
+ mirrorInk(()=>{poly([1,-3,7,-5,6,0,3,1],K);line([2,5,2,8],1.3)})
+ poly([0,0,-2,4,2,4],K,.7)
  })
- }
- if(t.path)for(let side of [-1,1]){
- local(19*side,-6,1,()=>{
- if(t.path===1){
- line([0,13,0,-19],2)
- poly([0,-18,side*10,-15,side*6,-10,side*10,-4,0,-8],P,1.5)
- line([1,-15,side*6,-12],1.5)
- }else{
- poly([0,19,-side*6,-4,side*6,-19,side*4,9],K)
- line([0,12,side*4,-12],1.5,P)
- }
- })
- }
- if(f!==undefined){
- // 融合塔共用石座，顶层按配方独立绘制
- poly([-23,21,-15,-4,15,-4,23,21],K)
- for(let x=-15;x<=15;x+=5)line([x,18,x*.78,3],1,P)
- eave(29,3);eave(22,-5)
- local(dx,dy-14,1,()=>{
- if(f===0){
- for(let side of [-1,1])poly([0,12,side*21,3,side*25,-18,side*10,-6,side*7,-14],K)
- for(let i=0;i<3;i++)local(0,0,1,()=>poly([0,-4,14,-13,11,-5,3,0],colors[6]),time*1.7+i*pi*2/3)
- poly([-7,3,-10,-7,-3,-4,0,-20,9,-3,5,5,0,9],F,2)
- }else if(f===1){
- for(let i=-2;i<=2;i++)local(i*8,0,1,()=>poly([-5,5,0,-20+Math.abs(i)*4,6,6,0,10],I,2),i*.3)
- poly([-3,-23,7,-23,1,-8,10,-9,-5,11,-2,-4,-10,-2],colors[3],2)
- }else if(f===2){
- ring(0,0,16,K,2);ring(0,0,11,colors[4],2,P);dot(0,0,6)
- for(let side of [-1,1])for(let n=0;n<3;n++)line([side*10,6-n*5,side*21,4-n*8,side*24,10-n*13],2.4)
- line([-3,-3,3,3],2,W);line([-3,3,3,-3],2,W)
- }else if(f===3){
- for(let i=-1;i<=1;i++)local(i*10,4,1,()=>{
- box(-7,-20,14,21,D,2);ring(0,-18,8,K,2);ring(0,-18,5,F,1,P);dot(0,-18,2,W)
- },i*.46)
- }else{
- for(let i=-2;i<=2;i++)local(i*6,5,1,()=>{
- poly([-3,-3,-3,-21,0,-28,3,-21,3,-3],P,2)
- line([-5,-4,5,-4],3);line([0,-7,0,-20],1,G)
- },i*.41)
- ring(0,0,6,colors[6],2)
- }
- })
- for(let i=0;i<2;i++){
- let u=time*2+i*pi
- ring(cos(u)*27,-2+sin(u)*9,3.5,colors[fusions[f][i]],1)
- }
- }else{
- local(dx,dy-(lv-1)*3,lv===1?.88:1,()=>tower(k,colors[k],time))
- if(lv>1)eave(lv===3?27:23,9)
- if(lv===3){
- eave(22,1)
- // 各塔的三阶兵器剪影
- for(let side of [-1,1]){
- local(side*14,-13,.68,()=>{
- if(k===0){line([0,8,0,-21],3,K);poly([-4,-16,0,-27,4,-16],P,2)}
- if(k===1)poly([-6,1,-9,-8,-3,-6,1,-24,6,-10,5,1],F,2)
- if(k===2)poly([0,5,-6,-6,0,-25,6,-6],I,2)
- if(k===3){line([0,6,0,-17],4);ring(0,-18,5,colors[k],2);line([0,-18,-8*side,-10,-4*side,-8,-13*side,-5],2,colors[k])}
- if(k===4){ring(0,-5,9,K);ring(0,-6,6,colors[k]);dot(0,-6,3,K);dot(0,-18,3,K)}
- if(k===5){box(-6,-14,12,22,D,2);ring(0,-15,8,P,2);ring(0,-15,5,K)}
- if(k===6)poly([-5,4,-5,-12,6*side,-25,2*side,-8,6,4],colors[k],2)
- },side*.31)
- }
- if(t.path)for(let i=0;i<3;i++){
- let u=time*1.45+i*2*pi/3
- poly([cos(u)*26,-9+sin(u)*20-4,cos(u)*26+3,-9+sin(u)*20,cos(u)*26,-5+sin(u)*20,cos(u)*26-3,-9+sin(u)*20],P,1)
- }
- }
- }
- if(v>.06)for(let i=-2;i<=2;i++)line([cos(a)*16,-9+sin(a)*16,cos(a+i*.28)*29,-9+sin(a+i*.28)*29],1.6,colors[k])
 }
+function inkEye(x,y,s,look=0){
+ local(x,y,s,()=>{
+ poly([-10,0,-5,-5,2,-6,10,-1,5,4,-3,5],W,1.7)
+ dot(look,0,4.4);dot(look-1.2,-1.7,1.3,W)
+ line([-11,-1,-5,-6,3,-7,11,-2],1.6)
+ })
+}
+function links(x,y,w,drop,n){
+ for(let i=0;i<=n;i++)local(x+w*i/n,y+sin(pi*i/n)*drop,1,()=>{
+ c.scale(1,i%2?.45:.76);ring(0,0,3,P,1.6)
+ },cos(pi*i/n)*.75)
+}
+function tornCape(w,y,sway){
+ let p=[-5,-10,6,-11,w-2,2,w+sway,y,w*.4,y-4,w*.27+sway,y+2,0,y-3,-w*.7,y+1,-w*.55,y-4,-w,y,-w*.66,0]
+ carve(p,K,1.5,4)
+ line([-6,-5,-8,4,-10,y-2],1.1,P)
+}
+function wanderer(k,q,state){
+ let stride=sin(q),rise=Math.abs(stride),lean=cos(q),cloth=sin(q+.5)*2
+ if(k===1){
+ // 疾鸦：翅根翻动，翼尖分叉
+ local(0,-stride*3,1,()=>{
+ mirrorInk(()=>{
+ local(4,0,1,()=>{
+ poly([-3,4,4,-7,20,-14,16,-6,21,-8,14,1,18,0,8,6,2,6],K,1.6)
+ for(let i=0;i<3;i++)line([3+i*2,2+i,15,-10+i*5],1,P)
+ },.66*stride)
+ })
+ poly([-6,-9,2,-17,8,-7,4,5,8,16,0,10,-8,17,-4,4],K)
+ poly([-3,-10,10,-6,14,-1,1,-4],P,1.6);dot(1,-10,2,W)
+ })
+ return
+ }
+ if(k===6){
+ // 跳魇：每次跃进前蜷起，随后伸展关节
+ let h=state===1?5:state===2?-6:rise*2
+ mirrorInk(side=>{
+ let knee=side*stride*3
+ line([3,4+h,12+knee,-6+h,16,12,21,13],4)
+ line([6,3+h,12+knee,-5+h,16,11],1,P)
+ line([4,-6+h,19,-11+h,22,4,18,9],2.5)
+ for(let i=0;i<3;i++)line([18,7,17-i*2,10+i],1.2)
+ })
+ local(0,h,1,()=>{
+ poly([-10,-9,-14,-22,0,-14,13,-22,10,-4,4,8,-3,10],K,2)
+ inkEye(0,-6,.8,lean*2)
+ for(let i=-1;i<=1;i++)line([i*3,2,i*2,6],1.2,P)
+ })
+ return
+ }
+ mirrorInk(side=>{
+ let x=side*5+stride*side*4,y=15-Math.max(0,side*lean)*5
+ line([side*4,5,x,y,x+side*3,y],k===2?5:3.4)
+ })
+ local(0,-rise*(k===2?1.4:2.7),1,()=>{
+ if(k===0){
+ tornCape(13,12,cloth)
+ mirrorInk(side=>line([7,-4,14,1+stride*side*5,14,8+stride*side*5],3))
+ poly([-13,-9,-14,-22,-6,-15,1,-19,12,-16,15,-20,11,-3,1,5,-9,1],K,1.7)
+ local(1,-7,1,()=>{
+ poly([-9,-4,-4,-8,9,-6,8,0,3,8,-5,5],P,1.4)
+ mirrorInk(()=>line([2,0,6,-2],2.7))
+ line([-3,-6,0,-3,-2,2,1,5],1.1);line([3,3,5,2],1.2)
+ },stride*.13)
+ }else if(k===2){
+ // 铁面：肩甲与铁盔随脚步错动
+ carve([-12,-6,11,-5,15,12,-14,12],K)
+ mirrorInk(side=>{
+ local(11,1+stride*side*2,1,()=>{
+ poly([-5,-5,3,-8,10,1,8,6,-3,4],D,2)
+ line([-1,-4,4,-3,8,2],1.4,P);dot(4,2,1.4,W)
+ })
+ })
+ for(let i=0;i<3;i++)line([-7,5+i*3,0,7+i*3,7,5+i*3],1,P)
+ poly([-12,-12,0,-21,12,-12,9,-1,0,6,-9,-1],P,2.5)
+ poly([-15,-10,-9,-18,1,-22,10,-18,15,-10,0,-13],K,1.6)
+ line([-8,-8,0,-6,8,-8],3)
+ for(let i=-1;i<=1;i++)line([i*4,-4,i*3,1],1.8)
+ }else if(k===4){
+ tornCape(11,11,cloth)
+ poly([-11,-7,-9,-19,6,-20,9,-7],P,2)
+ line([-8,-14,3,-13],2.6)
+ local(2,-2+stride,1,()=>{
+ if(state){
+ let p=[-14,-8,0,-12,14,-7,11,9,1,17,-12,9]
+ poly(p,P,2.5);line([-10,5,-9,-5,0,-8,10,-5,8,7,0,12,-9,6],1)
+ line([-5,-3,4,-3,0,0,5,2,-4,3,0,8],2.2)
+ if(state===1)line([11,-7,6,-3,9,0,4,7],2)
+ }else mirrorInk(()=>poly([4,-6,13,-7,10,8,7,4,4,9],P,1.6))
+ },stride*.09)
+ }else if(k===5){
+ // 药灵背葫芦，每两秒举杖
+ tornCape(11,13,cloth)
+ local(-9,-2,1,()=>{
+ ring(0,4,10,D,2);ring(-1,-8,6,D,2)
+ line([-6,-5,4,-3],2,P);line([-6,3,-4,5,-6,7],1.7,P);line([-1,-12,-2,-17],3)
+ },.16*stride)
+ local(4,-8,1,()=>{
+ ring(0,0,8,P,1.8)
+ poly([-13,-2,-3,-12,4,-12,13,-4],K,2);line([-6,-5,4,-10],1,P)
+ line([-3,1,4,1],2);line([2,5,5,11,1,8],2,P)
+ })
+ local(12,5-state*6,1,()=>{
+ line([-5,1,3,-2,6,-15],2.6);line([3,-2,1,11],2.3)
+ ring(6,-16,5,P,1.6);line([3,-16,9,-16],1.7);line([6,-19,6,-13],1.7)
+ if(state)for(let i=0;i<3;i++)dot(13+i,-21+i*4,1.2)
+ },lean*.09)
+ }else if(k===7){
+ tornCape(14,12,cloth)
+ for(let i=0;i<3;i++)line([-7,1+i*4,0,3+i*3,7,1+i*4],1.6,P)
+ mirrorInk(side=>line([9,-2,15,6+side*stride*3,13,10],3))
+ skullInk(0,-9,1.23)
+ links(-14,1,28,9+stride*2,6)
+ line([-8,-13,-2,-14],1.5)
+ }else if(k===8){
+ tornCape(16,13,cloth)
+ mirrorInk(side=>local(8,-7+stride*side*3,1,()=>{
+ poly([-7,-2,-5,-11,4,-9,11,-14,9,0,5,8,-6,5],K,2)
+ inkEye(1,-2,.69,side*lean);line([-3,4,0,3,4,5],1.5,W)
+ },.28+side*lean*.17))
+ line([0,-1,-3,2,1,6,-2,10],1.5,P)
+ }
+ },stride*(k===2?.04:.09))
+}
+// 高频小怪按动作姿态缓存为透明小版画，批量出怪时复用。同一帧不重复描线。
+const mobPrints=new Map()
+function mobSprite(e,time,portrait){
+ let k=e.k,age=portrait?time:e.age||0
+ let state=k===4?(portrait?2:e.shield||0):k===5?Number(age%2>1.66):k===6?(age%3>2.72?1:age>2.9&&age%3<.22?2:0):0
+ let count=prefs.light?6:14
+ let step=portrait?time*1.15:e.freeze>0?0:(e.d||0)*.62+age*(k===1?1.65:k===2?.18:.53)
+ let frame=Math.floor(step*count)%count,key=[k,state,count,frame].join('/')
+ if(!mobPrints.has(key)){
+ let plate=document.createElement('canvas'),old=c
+ plate.width=plate.height=128;c=plate.getContext('2d');c.scale(2,2);c.translate(32,32)
+ try{printBlock(623+k*13,()=>wanderer(k,frame*2*pi/count,state))}finally{c=old}
+ mobPrints.set(key,plate)
+ }
+ c.drawImage(mobPrints.get(key),-32,-32,64,64)
+}
+
 function terrainFx(time){
  for(let z of g.fields){
  seed=200+z.k;c.globalAlpha=Math.min(1,z.life*2)
@@ -1532,7 +2746,7 @@ function finishFx(){
 function enemy(e,time,portrait=false){
  seed=99+e.k
  if(e.boss||portrait&&rulers.includes(e.k)){
- bossPortrait(e,e.x,e.y,portrait?.92:1.12,time)
+ bossPortrait(e,e.x,e.y,portrait?.92:1.05,time)
  if(e.shield)ring(e.x,e.y,33,null,2,D)
  if(e.silence>0)stamp(e.x+23,e.y,'封印')
  if(e.freeze>0)ring(e.x,e.y,30,null,3,G)
@@ -1543,19 +2757,9 @@ function enemy(e,time,portrait=false){
  return
  }
  if(e.copy){c.save();c.globalAlpha=.63;bossPortrait({k:11},e.x,e.y,.88,time);c.restore();return}
- local(e.x,e.y,e.small?.62:[1,.8,1.2,1.46,1,1,.87,1,1,1.4][e.k],()=>{
- let f=e.flash>0?G:K
- for(let i=0;i<6;i++)line([-9+i*3,6,-16+i*6+sin(time*10+i)*4,15+j(4)],3,f)
- poly([-14,9,-12,-8,-17,-20,-6,-14,4,-16,16,-23,13,-5,16,8,1,13],f)
- if(e.k===1)poly([-9,4,-26,-11,-8,-7],K)
- if([2,3,9].includes(e.k)){poly([-17,-6,-9,-19,9,-19,17,-6,0,-10],D);line([-14,-8,0,-13,14,-8],2,P)}
- if(e.k===3)poly([-13,-18,-18,-32,-4,-23,0,-36,5,-22,17,-32,12,-16],K)
- if(e.k===4){poly([-17,0,0,-5,17,0,12,14,0,23,-12,14],P,2);txt('盾',0,8,13)}
- if(e.k===5){poly([-24,-10,0,-29,24,-10],P,2);txt('十',0,-17,12);line([16,16,21,-20],3);ring(21,-21,4,P,2)}
- if(e.k===6)for(let a of [-1,1]){line([a*9,8,a*24,-4,a*18,18,a*25,19],3);line([a*4,-13,a*9,-30],2)}
- if(e.k===7){poly([-13,-17,0,-23,13,-17,11,3,5,12,-5,12,-11,3],P);dot(-6,-4,5);dot(6,-4,5)}
- if(e.k===8&&e.silence<=0)for(let a of [-1,1]){ring(13*a,-15,10,K);dot(14*a,-16,4,P);dot(15*a,-16,2)}
- if(e.k===9){for(let a of [-1,1]){poly([a*5,-14,a*25,-34,a*21,-12,a*12,5],K);line([a*10,-11,a*21,-24],1,P)}ring(0,-21,10,K);dot(0,-21,5,P);dot(0,-21,3)}
+ local(e.x,e.y,e.small?.6:portrait?1.15:[.93,.82,1.04,1,.92,.9,.89,.95,.94][e.k],()=>{
+ if(!portrait)inkShadow(12,12)
+ mobSprite(e,time,portrait)
  if(e.shield)ring(0,0,22,null,2,D)
  if(e.poison>0||e.burn>0||e.mark>0)txt(e.poison>0?'毒':e.burn>0?'燃':'印',17,11,12)
  line([-9,-5,-3,-2],2.6,W);line([9,-5,3,-2],2.6,W)
@@ -1567,9 +2771,9 @@ function enemy(e,time,portrait=false){
  line([-20,-12,-9,3,0,20,7,3,19,-6],1.2,W)
  }
  if(e.flash>0)line([-17,10,19,-13],2.7,W)
- },sin(time*8+e.d)*.09+(e.flash>0?e.tilt*e.flash*3.6:0))
+ },e.flash>0?e.tilt*e.flash*2.1:0)
  if(portrait)return
- let y=e.y-31
+ let y=e.y-(e.small?21:32)
  if(e.silence>0)txt('封',e.x+18,e.y-15,15)
  rect(e.x-14,y,28,4,W);rect(e.x-14,y,28*e.hp/e.max,4,K)
 }
@@ -1577,7 +2781,7 @@ function battle(time){
  c.save();c.beginPath();c.rect(0,110,450,545);c.clip()
  if(prefs.shake)c.translate(g.shake*cos(time*111),g.shake*sin(time*135))
  c.drawImage(map,0,0,450,800)
- weather(time);terrainFx(time)
+ weather(time+landscapeClock);openFoundations();terrainFx(time)
  if(hoverPad&&sel>=0){
  let {x,y}=hoverPad
  c.save();c.setLineDash([6,4]);ring(x,y,stats({k:sel,lv:1,path:0}).range,'#19191912',2);c.restore()
@@ -1589,10 +2793,13 @@ function battle(time){
  }
  for(let t of g.towers){
  seed=t.x+t.y
- local(t.x,t.y,.94,()=>citadel(t,time))
+ local(t.x,t.y,.94,()=>citadel(t,time+exhibitTime))
  for(let i=0;i<t.lv;i++)dot(t.x+(i-(t.lv-1)/2)*7,t.y+14,2.2,W)
  if(t.mute>0){ring(t.x,t.y,21,P);txt('封',t.x,t.y,22)}
- if(t.path&&!t.partner)txt(t.path===1?'甲':'乙',t.x+19,t.y-17,13)
+ if(t.path&&!t.partner){
+ box(t.x+15,t.y-29,15,17,P,1.2)
+ txt(t.path===1?'甲':'乙',t.x+22.5,t.y-20,13)
+ }
  }
  for(let e of g.foes)enemy(e,time)
  for(let o of g.shots){
@@ -1844,7 +3051,11 @@ const updates=[
  ['2026.12.29','守卷堂开放','消耗墨魂可修习兵道、术道和财道天赋。','六位守卷人可自由切换。','新增十六项成就，奖励自动入账。','修复失守后重复提示雷塔和金币解锁的问题。'],
  ['2026.12.29','公告改为分点展示','每项改动单独列出，方便快速浏览。','历次公告也已按新格式整理。'],
  ['2026.12.29','无尽墨潮','通关八关后永久解锁无尽模式。','每四波轮换首领，敌人逐波增强。','自动记录历史最高守住波次。','可回看最佳阵容、塔位、墨宝和天赋。'],
- ['2026.12.29','轻装再战','精简封面，新增可跳过的新手引导。','主线与无尽分别自动保存未完对局。','可在设置中导出、导入本机存档。','支持拖动布塔，调整塔伤害和关卡难度。']
+ ['2026.12.29','轻装再战','精简封面，新增可跳过的新手引导。','主线与无尽分别自动保存未完对局。','可在设置中导出、导入本机存档。','支持拖动布塔，调整塔伤害和关卡难度。'],
+ ['2026.12.29','潮势重调','连续冻结和击退逐渐减弱，首领更抗控。','调整七塔分支，混搭更易获得连携墨宝。','分散主线末波压力，调整八关难度。','放缓无尽血量增长，限制百分比伤害。'],
+ ['2026.12.29','万象重绘','重绘七种防御塔，升级与分支各有新貌。','五座融合塔拥有独立造型与合塔动画。','八种普通怪物新增步态和招牌动作。','八大首领重绘，蓄力与变阵更醒目。'],
+ ['2026.12.29','山河入墨','重绘八关景物，竹林、古城与墨海各有新貌。','新增落叶、雨雪、浮云和潮汐等动态细节。','各关道路换上石板、木桥等不同材质。','重绘建塔地基，选塔后空位更加醒目。'],
+ ['2026.12.29','燕归江上','封面燕群振翅滑翔，掠过山间云雾。','江上扁舟随波轻摇，近岸墨浪翻涌。','开启精简特效可静止封面。']
 ]
 let noticePage=0,noticeFrom='home',noticeRead=0
 try{noticeRead=Number(localStorage.getItem('mochao.notice'))||0}catch{}
@@ -1921,9 +3132,10 @@ function spawnTide(){
  const packs=[[0,1,0,2,4],[1,4,6,0,2,5],[2,5,4,7,0,6],[6,8,2,7,1,5,4],[7,5,2,8,4,1,6,8]]
  let deck=packs[Math.min(4,Math.floor((w-1)/2))]
  let k=boss?rulers[rulerIndex(w)]:deck[(n+w+lap)%deck.length]
- let power=56*1.55**Math.min(w-1,7)*1.19**Math.min(150,Math.max(0,w-8))*(1+Math.max(0,w-158)*.35)**2
+ let power=56*1.55**Math.min(w-1,7)*1.15**Math.min(150,Math.max(0,w-8))*(1+Math.max(0,w-158)*.24)**2
  let e=monster(k,Math.round(power*beasts[k][1]*(boss&&w===4?.78:1)))
  if(boss)bornBoss(e)
+ e.v*=1+Math.min(.28,Math.max(0,w-16)*.008)
  g.foes.push(e)
  g.delay=Math.max(.29,.84-w*.028)
 }
@@ -1980,7 +3192,7 @@ function tideHall(){
  line([52,563,398,563],1.2,G)
  txt('坚守墨渊海 · 每四波迎战一位首领',225,607,18)
  txt('每波可选墨宝，破纪录时自动保存阵容',225,644,16)
- txt('第 21 波起，敌人逐渐抵抗持续伤害',225,680,15,D)
+ txt('后期逐渐抵抗控制、持续及生命比例伤害',225,680,15,D)
  }else{
  txt('历史最高  '+r.wave+' 波',132,128,23)
  txt(keepers[r.hero][0]+'  ·  '+r.date,326,129,16)
@@ -2198,23 +3410,63 @@ function applyImport(){
 
 // 封面只保留主线、无尽和三个常用入口。
 function home(){
- c.drawImage(cover,0,0,450,800)
+ paintCover()
  noticeButton(19,15)
  txt('墨魂 '+soul.balance,225,36,17)
  btn(345,15,86,42,'设置',openSettings)
  let s=slots[0]
+ // 卷轴两侧的端轴与夹纸，点击区域沿用原有尺寸
  box(63,506,324,104,P,2.5)
+ for(let side of [-1,1])local(225+side*162,558,1,()=>{
+ box(-5,-55,10,110,L,1.6)
+ line([-2,-52,-2,52],1.4,W)
+ for(let h of [-1,1]){
+ box(-6,h*54-4,12,8,K,1,P)
+ line([-4,h*54,4,h*54],1.4,P)
+ }
+ })
  brush(76,518,298,55)
+ for(let side of [-1,1])local(225,545,1,()=>{
+ c.scale(side,1)
+ line([75,0,126,0],1.1,L)
+ poly([86,0,94,-4,105,0,94,4],P,0)
+ dot(130,0,1.2,W)
+ if(!s){line([109,45,120,45],1,G);dot(124,45,1.5,D)}
+ })
  txt(s?'继 续 对 局':cleared===8?'再 开 一 卷':cleared?'继 续 闯 关':'开 卷 迎 敌',225,545,25,P)
  txt(s?slotLabel(s):cleared===8?'八关全破 · 从第一关出发':chapter(cleared)+' · '+scrolls[cleared][0]+'    '+keepers[soul.hero][0]+'守卷',225,590,16)
  hit(63,506,324,104,()=>s?resumeSlot(0):continueRun())
  box(86,629,278,65,P,2)
+ for(let side of [-1,1])local(225,647,1,()=>{
+ c.scale(side,1)
+ line([61,4,80,4,86,-1,91,-1,95,3,90,6,87,3],1.2,G)
+ line([81,8,105,8,112,4,123,4],1.1,D)
+ })
  txt(slots[1]?'续战无尽':'无尽模式',225,649,20)
  txt(slots[1]?slotLabel(slots[1]):endlessOpen()?'历史最高 '+(tideRecord?.wave||0)+' 波':'通关八关后解锁 · '+soul.clears+'/8',225,677,14,D)
  hit(86,629,278,65,showTide)
- btn(21,725,129,53,'守卷堂',()=>soulTab(0))
- btn(160,725,130,53,'图 鉴',()=>mode='library')
- btn(300,725,129,53,'成就 '+soul.done.length+'/16',()=>soulTab(2),false,16)
+ // 底部三个小墨印：殿阁、书册与奖章
+ ;['守卷堂','图 鉴','成就 '+soul.done.length+'/'+deeds.length].forEach((name,i)=>{
+ let x=[21,160,300][i]
+ btn(x,725,i===1?130:129,53,'',()=>{if(i===1)mode='library';else soulTab(i?2:0)})
+ local(x+(i===2?19:29),752,.88,()=>{
+ if(i===0){
+ box(-9,-3,18,12,D);eave(15,-3)
+ for(let a of [-5,0,5])line([a,2,a,7],1.6,P)
+ line([-13,10,13,10],2)
+ }else if(i===1){
+ for(let h of [-1,1]){
+ poly([0,-8,h*7,-11,h*14,-10,h*14,9,h*6,9,0,11],P,1.8)
+ for(let k of [-5,0,5])line([h*3,k,h*10,k-1],1.35)
+ }
+ }else{
+ poly([-8,1,-9,14,-2,11,0,14,3,11,9,14,7,0],K)
+ ring(0,-3,10,P,1.6);ring(0,-3,7,K)
+ poly([0,-9,1,-4,6,-3,1,-1,0,4,-1,-1,-6,-3,-1,-4],W,0)
+ }
+ })
+ txt(name,x+(i===2?77:80),751,i===2?15:17)
+ })
  if(saveIssue){brush(19,450,412,40);txt(saveIssue,225,470,15,P)}
 }
 function library(){
@@ -2332,7 +3584,7 @@ function catalogue(){
  let k=page*4+i,y=170+i*129,[name,hp,v,loss,desc,tip]=beasts[k]
  box(20,y,410,98,P,1.4)
  if(!seen.has(k)){txt('？',68,y+48,31,G);txt('未曾遇见 · '+chapter(debut[k])+'登场',246,y+50,17,G);continue}
- enemy({x:69,y:y+55,k,d:0},0,true)
+ enemy({x:69,y:y+55,k,d:0},exhibitTime,true)
  txt(name,141,y+22,name.length>3?17:21);txt('血量 ×'+hp+'   速度 ×'+v+'   扣 '+loss,295,y+23,14)
  txt(desc,263,y+50,16);txt(tip,263,y+76,15,D)
  }
@@ -2349,7 +3601,7 @@ function combine(){
  if(id<0||a.lv<2||b.lv<2||a.partner||b.partner||!g.towers.includes(b))return
  buy(65,()=>{
  g.towers.splice(g.towers.indexOf(b),1)
- a.partner=b;a.fusion=id;a.paid+=65;collect('joins',id);reflect()
+ a.partner=b;a.fusion=id;joining={tower:a,start:performance.now()};a.paid+=65;collect('joins',id);reflect()
  b.x=a.x;b.y=a.y;b.pad=a.pad
  mode=resume;side=0;mate=null
  say(fusions[id][2]+' · 双塔合成')
@@ -2378,7 +3630,7 @@ function forge(){
  txt('合 塔',225,203,30)
  local(93,292,1.16,()=>citadel(t,0));txt('＋',152,292,24)
  local(209,292,1.16,()=>citadel(mate,0));txt('→',270,292,24)
- local(343,291,1.55,()=>citadel({...t,partner:mate,fusion:id},0))
+ local(343,291,1.55,()=>citadel({...t,partner:mate,fusion:id},exhibitTime))
  txt(f[2]+' · '+f[3],225,378,21)
  txt('保留主塔位置，释放副塔格',225,424,17)
  txt('两塔独立开火，保留等级、分支和墨宝',225,455,16)
@@ -2446,7 +3698,7 @@ function manual(){
  fusions.forEach(([a,b,n,d],i)=>{
  let y=273+i*98
  box(20,y-44,410,87,P)
- local(76,y+6,1.12,()=>citadel({k:a,lv:2,fusion:i},0))
+ local(76,y+6,1.12,()=>citadel({k:a,lv:2,fusion:i},exhibitTime))
  txt(n,178,y-16,22);txt(types[a]+' + '+types[b],178,y+15,17)
  txt(d,322,y,16)
  })
@@ -2509,8 +3761,8 @@ function hud(){
  else{
  if(preparing&&sel<0){
  txt(g.endless?'第 '+(Math.floor(g.wave/4)*4+4)+' 波 · '+beasts[rulers[rulerIndex(g.wave+1)]][0]:themes[stage]+' · '+beasts[rulers[stage]][0],119,669,15)
- txt(g.endless?'最高 '+(tideRecord?.wave||0)+' 波'+(g.wave>=20?' · 持续伤害抵抗 '+Math.round(Math.min(.85,(g.wave-19)*.025)*100)+'%':''):terrainNotes[stage],119,690,14)
- }else txt(sel<0?(preparing?'点塔牌布防':'点画符 · 横竖圈叉或长按'):(types[sel]+'塔 · '+['速射','范围伤害','减速','连锁','持续伤害','重型爆破','群切'][sel]+' · '+(1/stats({k:sel,lv:1,path:0}).gap).toFixed(2)+' 次/秒'),117,680,15)
+ txt(g.endless?'最高 '+(tideRecord?.wave||0)+' 波'+(g.wave>=20?' · 持续伤害抵抗 '+Math.round(tideResist(g.wave+1)*100)+'%':''):terrainNotes[stage],119,690,14)
+ }else txt(sel<0?(preparing?'点塔牌布防':'点画符 · 横竖圈叉或长按'):(types[sel]+'塔 · '+['速射','爆心灼烧','减速','连锁','持续伤害','重型爆破','群切'][sel]+' · '+(1/stats({k:sel,lv:1,path:0}).gap).toFixed(2)+' 次/秒'),117,680,15)
  if(preparing)btn(239,661,196,39,(g.wave+1)%4?'迎战  →':beasts[rulers[rulerIndex(g.wave+1)]][0]+' 来袭  →',launchWave,true)
  else txt('余敌  '+(g.left+g.foes.length)+'   ·   '+(misty()?'起雾 · 射程缩短':'守住墨核'),336,681,15)
  }
@@ -2536,8 +3788,11 @@ function overlay(){
  txt('分支 60 金币 · 三阶每四击发动绝技',225,280,16)
  txt(finals[t.k].join(' / ')+' · '+finishers[t.k],225,305,15)
  branches[t.k].forEach((name,i)=>{
- let desc=[['攻速 ×2.17','伤害 ×2.1'],['伤害 ×1.85','爆炸半径 118'],['减速 81%','伤害 ×2.1'],['基础连锁 5 敌','伤害 ×2.1'],['每秒毒伤 ×2.10','伤害 ×2.1'],['爆炸半径 105','伤害 ×2.1'],['基础切割 5 敌','伤害 ×2.1']][t.k][i]
- btn(62,327+i*88,326,69,(i?'乙':'甲')+' · '+name+'     '+desc,()=>buy(60,()=>{t.path=i+1;t.paid+=60;mode=resume}),!i)
+ let desc=[['攻速 ×2.17','伤害 ×2'],['伤害 ×1.85','半径118 · 爆心伤害×2.12'],['伤害×1.2 · 减速至多81%','伤害 ×2.1'],['伤害×1.24 · 五连增伤 · 首击克首领','伤害 ×1.88'],['每秒毒伤 ×2','伤害 ×1.94'],['半径105 · 伤害×1.12','伤害 ×1.92'],['伤害×1.32 · 切割五敌 · 三击聚怪','伤害 ×1.95']][t.k][i]
+ let y=327+i*88
+ btn(62,y,326,69,'',()=>buy(60,()=>{t.path=i+1;t.paid+=60;mode=resume}),!i)
+ txt((i?'乙':'甲')+' · '+name,225,y+20,19,i?K:P)
+ txt(desc,225,y+48,16,i?K:P)
  })
  btn(133,519,184,58,'返回',()=>mode=resume)
  }else if(mode==='win'){
@@ -2667,7 +3922,19 @@ function frame(now){
  let dt=Math.min(.08,(now-last)/1000);last=now
  let guiding=!!tip&&['ready','fight','gift'].includes(mode)
  if(guiding&&timer<=0&&(tipTime-=dt)<=0)tip=null
- let active=guiding||mode==="ink" ||mode==="fight"||timer>0||painted!==mode
+ if(joining&&now-joining.start>850)joining=null
+ // 展示页低频播放机关和步态，不推进关卡时钟；暂停、隐藏或精简特效时静止。
+ let exhibit=!prefs.light&&!document.hidden&&(mode==='book'||mode==='guide'&&guideTab===1||mode==='confirm'||mode==='ready')
+ if(exhibit)exhibitTime+=dt
+ if(exhibit&&mode==='ready')landscapeClock+=dt
+ let refreshArt=exhibit&&now-lastExhibit>=50
+ if(refreshArt)lastExhibit=now
+ // 封面单独计时，隐藏、离开封面或使用精简特效时停止。
+ let animateCover=mode==='home'&&!prefs.light&&!document.hidden&&!quietCover.matches
+ if(animateCover)coverTime+=dt
+ let refreshCover=animateCover&&now-lastCover>=1000/30-1
+ if(refreshCover)lastCover=now
+ let active=refreshCover||refreshArt||!!joining||guiding||mode==="ink" ||mode==="fight"||timer>0||painted!==mode
  timer-=dt
  if(mode==="fight")g.slow=Math.max(0,g.slow-dt)
  for(let left=dt*speed*(g?.slow>0?.32:1);left>0&&mode==='fight';left-=1/60)update(Math.min(left,1/60))
