@@ -175,18 +175,22 @@ function trace(i){
  return a
 }
 let stage=0,map,road,end,pads,altRoad,landmarks
-function loadMap(){
- road=trace(stage);end=road.length-1;pads=[]
- altRoad=stage===6?[...road.slice(0,4).map(p=>({x:384-p.x,y:p.y})),...road.slice(4)]:null
+function boardLayout(stage){
+ const road=trace(stage),pads=[]
+ const altRoad=stage===6?[...road.slice(0,4).map(p=>({x:384-p.x,y:p.y})),...road.slice(4)]:null
  for(let y=0;y<8;y++)for(let x=0;x<6;x++){
  let p={x:60+x*66,y:151+y*66}
  if(!road.some(q=>dist(p,q)<1)&&!altRoad?.some(q=>dist(p,q)<1))pads.push(p)
  }
  // 优先将远离道路的格子留给地标
  let cells=[...pads],score=p=>road.filter(q=>dist(p,q)<133).length
- cells.sort((a,b)=>score(a)-score(b));landmarks=[]
+ cells.sort((a,b)=>score(a)-score(b));const landmarks=[]
  for(let p of cells)if(landmarks.length<3&&landmarks.every(q=>dist(p,q)>126))landmarks.push(p)
- pads=pads.filter(p=>!landmarks.includes(p))
+ return {road,altRoad,landmarks,pads:pads.filter(p=>!landmarks.includes(p))}
+}
+function loadMap(){
+ ;({road,altRoad,landmarks,pads}=boardLayout(stage))
+ end=road.length-1
  map=drawMap()
 }
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
@@ -194,14 +198,14 @@ function pos(d,alt=false){
  let route=alt&&altRoad||road,a=route[Math.floor(d)],b=route[Math.ceil(d)],k=d%1
  return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k}
 }
-function clear(){side=0;mate=null;sel=-1;focus=null;timer=0}
+function clear(){tip=hoverPad=null;side=0;mate=null;sel=-1;focus=null;timer=0}
 function start(endless=false){
  if(endless&&!endlessOpen())return
  reflect()
  let lv=soul.levels.slice()
 
- loadMap();g={endless,brokeRecord:false,hero:soul.hero,lv,souls:0,leaks:0,built:0,slain:0,medals:[],newAwards:[],unlock:"",intro:0,eruption:5,rune:null,boss:null,left:0,clock:0,combos:0,fields:[],echo:[],deaths:[],labels:[],shake:0,slow:0,picked:[],mods:new Set(),wave:0,hp:15,cash:155+[0,0,20,0,35,45,60,75][stage]+(best>=2?20:0)+lv[6]*5,mana:40+lv[4]*5,towers:[],foes:[],shots:[],fx:[],power:1+lv[0]*.04,rate:1,reach:0,bonus:0,charge:1+lv[5],choices:[]}
- speed=1;clear();mode='ready'
+ loadMap();g={endless,brokeRecord:false,hero:soul.hero,lv,souls:0,leaks:0,built:0,slain:0,medals:[],newAwards:[],unlock:"",intro:0,eruption:5,rune:null,boss:null,left:0,clock:0,combos:0,fields:[],echo:[],deaths:[],labels:[],shake:0,slow:0,picked:[],mods:new Set(),wave:0,hp:15,cash:155+[0,0,20,0,35,55,60,75][stage]+(best>=2?20:0)+lv[6]*5,mana:40+lv[4]*5,towers:[],foes:[],shots:[],fx:[],power:1+lv[0]*.04,rate:1,reach:0,bonus:0,charge:1+lv[5],choices:[]}
+ speed=1;clear();mode=runPhase='ready';saveRun()
 }
 function say(t){msg=t;timer=1.6}
 function record(n){
@@ -225,7 +229,7 @@ const arts=[
  [['余烬','爆炸附带两秒灼烧'],['焚野','爆炸半径 +40'],['引燃','对减速敌人伤害翻倍']],
  [['霜环','周围 80 范围同步减速'],['凝时','每三击冻结一秒'],['冰裂','对减速敌人造成三倍伤害']],
  [['奔雷','额外跳跃三个目标'],['雷印','命中使目标易伤 35%'],['孤霆','首个目标受双倍伤害']],
- [['瘴气','邻近敌人也会中毒'],['腐心','每秒额外损失 4% 生命上限'],['长恨','持续时间与毒伤各增 40%']],
+ [['瘴气','邻近敌人也会中毒'],['腐心','每秒额外损失 3% 生命上限'],['长恨','持续时间与毒伤各增 40%']],
  [['余震','半秒后再次轰击原地'],['破城','对重甲与首领伤害翻倍'],['飞砂','爆炸附带 60% 减速']],
  [['风眼','风刃额外切割两敌'],['逆流','每三击将敌人推退半格'],['风助','命中燃烧或中毒者伤害翻倍']]
 ]
@@ -265,19 +269,29 @@ function deal(exclude=[]){
  if(prefer.length)pool=prefer
  let wanted=pool.filter(i=>slot===2?gifts[i][3]===undefined:gifts[i][3]!==undefined)
  if(wanted.length)pool=wanted
+ // 多塔阵容尽量给出两个不同塔系的专属强化
+ if(slot===1){
+ let other=pool.filter(i=>gifts[i][3]!==gifts[choices[0]][3])
+ if(other.length)pool=other
+ }
  let weights=pool.map(i=>[1,1,.63,.23][rank(i)]),draw=Math.random()*weights.reduce((a,b)=>a+b,0)
  choices.push(pool.find((id,i)=>(draw-=weights[i])<=0)??pool[0])
  }
  g.choices=choices
 }
+function launchWave(){
+ if(!g.towers.length&&g.cash>=cost[0]){
+ ask('空阵迎战','还没有部署防御塔，确定直接迎战？',wave)
+ }else wave()
+}
 function wave(){
- clear();mode='fight';g.wave++;g.combos=0;g.resonance=0;g.boss=null;g.rune=null;g.left=g.endless?Math.min(46,10+2*g.wave):7+g.wave*2+Math.min(stage,5);g.delay=0;g.echo=[]
+ clear();mode='fight';g.wave++;g.combos=0;g.resonance=0;g.boss=null;g.rune=null;g.left=g.endless?Math.min(46,10+2*g.wave):7+g.wave*2+Math.min(stage,5);g.delay=0;g.echo=[];runPhase='fight';saveRun()
 }
 function victory(){
  finishWave();clear();g.shots=[];g.fx=[];g.fields=[];g.labels=[];g.echo=[];g.deaths=[];g.shake=g.slow=0
- if(!g.endless&&g.wave===8){saveProgress(stage+1);mode='win';return}
+ if(!g.endless&&g.wave===8){saveProgress(stage+1);mode='win';endRun();return}
  g.cash+=30;mode='gift'
- g.refresh=1+g.lv[8]+Number(g.hero===0);deal()
+ g.refresh=1+g.lv[8]+Number(g.hero===0);deal();runPhase='gift';saveRun()
 }
 // 怪物名、生命倍率、速度倍率、漏怪损伤、特性、应对
 const beasts=[
@@ -498,7 +512,7 @@ function spawn(){
  let w=g.wave,n=--g.left,deck=[[0],[0,1,0],[2,1,0,4],[4,0,2,1],[5,0,2,6,1],[6,7,1,4,5],[8,0,4,7,6,2],[7,5,8,2,1,6,4]][w-1].filter(id=>debut[id]<=stage)
  if(stage===0&&w>=3)deck=w<5?[0,1,0,2,0,0]:w<7?[1,1,0,0,2,0]:[0,1,0,2,0,1]
  let boss=n===0&&w%4===0,k=boss?rulers[stage]:deck[n%deck.length]
- let power=[32,38,39,42,43,43,46,53][stage]*1.61**(w-1)*(1+Math.max(0,w-3)*[.05,.111,.115,.12,.12,.123,.147,.19][stage])
+ let power=[32,38,37,39,43,40,47,50][stage]*1.61**(w-1)*(1+Math.max(0,w-3)*[.05,.111,.11,.116,.12,.12,.147,.17][stage])
  let e=monster(k,Math.round(power*beasts[k][1]*(boss&&w===4?.77:1)))
  if(altRoad&&n%2){e.alt=true;Object.assign(e,pos(0,true))}
  if(stage===5&&!boss&&n%4===0)e.revive=true
@@ -698,7 +712,7 @@ function floatText(p,text,big=false){
 }
 function quake(n){g.shake=Math.max(g.shake,n)}
 function field(p,k,d,r,life=2,moving=false,hot=false){
- g.fields.push({x:p.x,y:p.y,d:p.d||0,k,power:d,r,life,moving,hot,tick:0})
+ g.fields.push({x:p.x,y:p.y,d:Math.min(end,p.d||0),k,power:d,r,life,moving,hot,tick:0})
  if(g.fields.length>32)g.fields.shift()
 }
 // 无尽第 21 波起逐步抵抗持续伤害，避免只靠百分比毒伤无限清场。
@@ -715,7 +729,7 @@ function chill(b,seconds){
 function mist(b,d){
  b.poison=3*(has(14)?1.4:1)
  b.stacks=perk(4,6)?Math.min(3,(b.stacks||0)+1):1
- b.venom=d*(has(14)?1.4:1)*b.stacks+(has(13)?.04*b.max:0)
+ b.venom=d*(has(14)?1.4:1)*b.stacks+(has(13)?.03*b.max:0)
 }
 function burst(p,k,d,r){
  fx(p,k,r);if(k===5)quake(3)
@@ -822,7 +836,7 @@ function stats(t){
  let k=t.k,a=t.path===1,b=t.path===2
  if(g.resonance>g.clock)haste*=1.3
  return {range:Math.round(([134,122,124,144,138,160,127][k]+g.reach+(!k&&has(2)?55:0))*(misty()?.84:1)),
- damage:(stage===1&&k===3?1.25:1)*[16,27,12,23,12,60,21][k]*g.power*1.65**(t.lv-1)*(b&&k!==1?2.1:a&&k===1?1.85:1)*(!k&&has(2)?1.2:1),
+ damage:(stage===1&&k===3?1.25:1)*[16,30,12,23,11,67,22][k]*g.power*1.65**(t.lv-1)*(b&&k!==1?2.1:a&&k===1?1.85:1)*(!k&&has(2)?1.2:1),
  gap:Math.max(g.endless?.085:0,[.52,1.38,.81,1.12,.87,2.1,.89][k]/g.rate/haste*(a&&!k?.46:1)),
  radius:k===5?(a?105:72):(b?118:83)+(has(4)?40:0),slow:a?.19:.5,chain:(a?5:3)+(has(9)?3:0)}
 }
@@ -1166,7 +1180,7 @@ function update(dt){
  }
  if(e.d>=end){
  e.hp=0;g.leaks++;g.hp=Math.max(0,g.hp-beasts[e.k][3]);fx(road[end],0,45)
- if(!g.hp){reflect();clear();mode='lose';return}
+ if(!g.hp){reflect();clear();mode='lose';endRun();return}
  }else Object.assign(e,pos(e.d,e.alt))
  }
  g.foes.sort((a,b)=>b.d-a.d)
@@ -1564,6 +1578,11 @@ function battle(time){
  if(prefs.shake)c.translate(g.shake*cos(time*111),g.shake*sin(time*135))
  c.drawImage(map,0,0,450,800)
  weather(time);terrainFx(time)
+ if(hoverPad&&sel>=0){
+ let {x,y}=hoverPad
+ c.save();c.setLineDash([6,4]);ring(x,y,stats({k:sel,lv:1,path:0}).range,'#19191912',2);c.restore()
+ local(x,y,.85,()=>tower(sel,P))
+ }
  if(focus){
  c.save();c.beginPath();c.rect(0,111,450,543);c.clip()
  c.setLineDash([6,5]);ring(focus.x,focus.y,stats(focus).range,'#19191912',2);c.restore()
@@ -1764,7 +1783,7 @@ function towerSound(k,hit=false){
 let bossTrack,bossGain,playingBoss=false
 function scoreMix(){
  if(!bossGain)return
- let on=!!(g?.boss?.hp>0&&!['home','win','lose','tide'].includes(mode)&&!(mode==='book'&&back==='home')&&!(mode==='guide'&&guideBack==='home'))
+ let on=!!(runPhase&&g?.boss?.hp>0&&!['home','win','lose','tide'].includes(mode)&&!(mode==='book'&&back==='home')&&!(mode==='guide'&&guideBack==='home'))
  if(on===playingBoss)return
  playingBoss=on
  bossGain.gain.setTargetAtTime(on?.85:0,audioCtx.currentTime,.16)
@@ -1824,7 +1843,8 @@ const updates=[
  ['2026.12.29','更新公告上线','可从封面或暂停页查看历次更新。','未读公告会显示「新」字标记。','打开公告后自动清除标记。'],
  ['2026.12.29','守卷堂开放','消耗墨魂可修习兵道、术道和财道天赋。','六位守卷人可自由切换。','新增十六项成就，奖励自动入账。','修复失守后重复提示雷塔和金币解锁的问题。'],
  ['2026.12.29','公告改为分点展示','每项改动单独列出，方便快速浏览。','历次公告也已按新格式整理。'],
- ['2026.12.29','无尽墨潮','通关八关后永久解锁无尽模式。','每四波轮换首领，敌人逐波增强。','自动记录历史最高守住波次。','可回看最佳阵容、塔位、墨宝和天赋。']
+ ['2026.12.29','无尽墨潮','通关八关后永久解锁无尽模式。','每四波轮换首领，敌人逐波增强。','自动记录历史最高守住波次。','可回看最佳阵容、塔位、墨宝和天赋。'],
+ ['2026.12.29','轻装再战','精简封面，新增可跳过的新手引导。','主线与无尽分别自动保存未完对局。','可在设置中导出、导入本机存档。','支持拖动布塔，调整塔伤害和关卡难度。']
 ]
 let noticePage=0,noticeFrom='home',noticeRead=0
 try{noticeRead=Number(localStorage.getItem('mochao.notice'))||0}catch{}
@@ -1985,28 +2005,320 @@ function tideHall(){
  }
  if(tideSaveError)txt('浏览器未保存，纪录仅在本次有效',225,700,15)
  if(tideFrom==='lose')btn(80,718,290,56,'再战无尽',beginTide,true,20)
- else if(open)btn(80,718,290,56,'开始无尽挑战',beginTide,true,20)
- else btn(80,718,290,56,'前往'+chapter(cleared),continueRun,true,20)
+ else if(open)btn(80,718,290,56,slots[1]?'继续无尽 · 第 '+(slots[1].state.wave+Number(slots[1].phase==='ready'))+' 波':'开始无尽挑战',()=>slots[1]?resumeSlot(1):beginTide(),true,20)
+ else btn(80,718,290,56,'前往'+chapter(cleared),()=>slots[0]?resumeSlot(0):continueRun(),true,20)
 }
 
+// 本地续局。快照用数组下标保留塔、分身、弹道和延迟攻击之间的引用。
+// 菜单、手势、飘字等瞬时界面不入档，恢复战斗时先暂停。
+const runKeys=['mochao.run.story','mochao.run.endless']
+let runPhase='',saveAt=0,slots=[null,null],saveIssue='',importDraft=null,saveText='',settingsFrom='home'
+let tutorials={off:best>0,done:[]},tip=null,tipTime=0,hoverPad=null
+const freshCopy=x=>JSON.parse(JSON.stringify(x))
+function snapshot(){
+ const all=guns(),foes=g.foes
+ let state={...g,mods:[...g.mods],fx:[],labels:[],deaths:[],rune:null,shake:0,slow:0,boss:foes.indexOf(g.boss)}
+ state.foes=foes.map(e=>({...e,owner:foes.indexOf(e.owner),targets:(e.targets||[]).map(t=>g.towers.indexOf(t)).filter(i=>i>=0)}))
+ state.shots=g.shots.map(o=>({...o,t:all.indexOf(o.t),e:foes.indexOf(o.e),
+  from:all.includes(o.t)?null:{k:o.t.k,path:o.t.path,x:o.t.x,y:o.t.y,lv:o.t.lv},
+  to:foes.includes(o.e)?null:{x:o.e.x,y:o.e.y,hp:0}}))
+ state.echo=g.echo.map(o=>({...o,target:o.target?foes.indexOf(o.target):null}))
+ return freshCopy({version:1,stage,speed,phase:runPhase,state})
+}
+function saveRun(){
+ if(!runPhase||!g)return
+ reflect()
+ let n=Number(g.endless)
+ slots[n]=snapshot()
+ try{localStorage.setItem(runKeys[n],JSON.stringify(slots[n]));saveIssue=''}
+ catch{saveIssue='本机写入失败，请在设置中导出存档'}
+ saveAt=performance.now()
+}
+function endRun(){
+ runPhase='';tip=hoverPad=null
+ let n=Number(g.endless);slots[n]=null
+ try{localStorage.removeItem(runKeys[n])}catch{saveIssue='浏览器无法更新续局存档'}
+}
+function resumeSlot(n){
+ if(!slots[n]||(n&&!endlessOpen()))return
+ let data=freshCopy(slots[n])
+ stage=data.stage;loadMap();speed=data.speed;g=data.state
+ clear();tip=hoverPad=null
+ g.mods=new Set(g.mods)
+ for(let t of g.towers){
+ let pad=pads.find(p=>p.x===t.x&&p.y===t.y)
+ for(let b of parts(t))b.pad=pad
+ }
+ const all=guns()
+ g.boss=g.foes[g.boss]||null
+ for(let e of g.foes){
+ e.owner=g.foes[e.owner]||null
+ e.targets=e.targets.map(i=>g.towers[i])
+ }
+ for(let o of g.shots){o.t=all[o.t]||o.from;o.e=g.foes[o.e]||o.to}
+ for(let p of g.echo)if(p.target!==null)p.target=g.foes[p.target]||{hp:0}
+ runPhase=data.phase;mode=runPhase;saveAt=performance.now()
+ if(mode==='fight')pause()
+}
+function slotLabel(s){
+ if(!s)return '暂无对局'
+ let w=s.state.wave+(s.phase==='ready'?1:0)
+ return (s.state.endless?'无尽':scrolls[s.stage][0])+' · 第 '+w+' 波 · '+({ready:'布防',fight:'战斗',gift:'选墨宝'})[s.phase]
+}
+// 仅读取游戏自己的字段，不导入其他站点数据。校验完成前不修改现有进度。
+const saveKeys=['mochao.best','mochao.cleared','mochao.soul.v1','mochao.seen',tideKey,'mochao.view','mochao.music','mochao.sound','mochao.notice','mochao.tips',...runKeys]
+function ensure(test){if(!test)throw Error('存档格式或数据不完整')}
+const uint=(n,max=1e9)=>Number.isInteger(n)&&n>=0&&n<=max
+const arr=(a,n=5000)=>Array.isArray(a)&&a.length<=n
+const ids=(a,n)=>arr(a)&&a.every(i=>uint(i,n-1))
+const levels=a=>arr(a,9)&&a.length===9&&a.every((v,i)=>uint(v,trainingCosts[i%3].length))
+function safeValues(x,d=0){
+ ensure(d<18)
+ if(typeof x==='number')ensure(Number.isFinite(x)&&Math.abs(x)<1e80)
+ if(typeof x==='string')ensure(x.length<300)
+ if(x&&typeof x==='object')for(let [key,v] of Object.entries(x)){
+ ensure(!['__proto__','constructor','prototype'].includes(key));safeValues(v,d+1)
+ }
+}
+function validTowers(ts,live){
+ ensure(arr(ts,48))
+ const occupied=new Set()
+ for(let t of ts){
+ ensure(uint((t.x-60)/66,5)&&uint((t.y-151)/66,7))
+ let key=t.x+','+t.y;ensure(!occupied.has(key));occupied.add(key)
+ for(let b of parts(t)){
+ ensure(uint(b.k,6)&&uint(b.lv,3)&&b.lv>0&&uint(b.path,2))
+ if(live)ensure(b.x===t.x&&b.y===t.y&&uint(b.paid)&&Number.isFinite(b.cd)&&uint(b.count))
+ }
+ if(t.partner)ensure(!t.partner.partner&&uint(t.fusion,4)&&recipe(t,t.partner)===t.fusion)
+ else ensure(t.fusion===undefined)
+ }
+}
+function validRun(s,n){
+ if(s===null)return
+ ensure(s.version===1&&uint(s.stage,7)&&[1,2].includes(s.speed)&&['gift','ready','fight'].includes(s.phase))
+ let a=s.state
+ ensure(a.endless===!!n&&(!n||s.stage===7)&&uint(a.wave,n?5000:8)&&a.hp>0&&uint(a.hp,15))
+ ensure(uint(a.hero,5)&&levels(a.lv)&&ids(a.picked,gifts.length)&&ids(a.mods,80)&&ids(a.choices,gifts.length))
+ ensure(s.phase!=='gift'||a.choices.length===3&&new Set(a.choices).size===3&&uint(a.refresh,8))
+ ensure(n||a.wave<8||s.phase==='fight')
+ ensure(s.phase!=='fight'||Number.isFinite(a.delay))
+ ensure(!a.rune&&!a.fx.length&&!a.labels.length&&!a.deaths.length)
+ ensure(a.wave===a.picked.length+(s.phase==='ready'?0:1))
+ for(let k of ['cash','mana','clock','power','rate','reach','charge','bonus','left','intro','souls','slain','built','leaks','combos','eruption'])ensure(Number.isFinite(a[k]))
+ ensure(a.rate>0&&a.power>0&&a.cash>=0&&a.mana>=0&&a.mana<=100&&uint(a.left,46))
+ for(let k of ['fields','echo','shots','foes','medals','newAwards','labels','deaths','fx'])ensure(arr(a[k]))
+ validTowers(a.towers,true)
+ const board=boardLayout(s.stage),base=board.road.length-1
+ for(let t of a.towers)ensure(board.pads.some(p=>p.x===t.x&&p.y===t.y))
+ const enemyRef=i=>i===-1||uint(i,a.foes.length-1)
+ ensure(enemyRef(a.boss)&&(a.boss===-1||a.foes[a.boss].boss))
+ for(let e of a.foes){
+ ensure(Number.isFinite(e.x)&&Number.isFinite(e.y)&&Number.isFinite(e.d)&&uint(e.k,beasts.length-1)&&e.d>=0&&e.d<base&&Number.isFinite(e.hp)&&e.max>0&&Number.isFinite(e.v)&&Number.isFinite(e.age))
+ ensure(e.tags&&typeof e.tags==='object'&&enemyRef(e.owner)&&ids(e.targets,a.towers.length))
+ if(e.boss)ensure(uint(e.phase,2)&&rulers.includes(e.k)&&Number.isFinite(e.next)&&Number.isFinite(e.warn))
+ }
+ for(let o of [...a.fields,...a.shots,...a.echo])ensure(Number.isFinite(o.x)&&Number.isFinite(o.y))
+ for(let f of a.fields)ensure(uint(f.k,6)&&f.d>=0&&f.d<=base&&Number.isFinite(f.life))
+ for(let p of a.echo)ensure((p.target===null||enemyRef(p.target))&&uint(p.k,6)&&Number.isFinite(p.wait))
+ for(let o of a.shots)ensure((uint(o.t,a.towers.flatMap(parts).length-1)||o.t===-1&&o.from&&uint(o.from.k,6))&&enemyRef(o.e)&&(o.e!==-1||o.to)&&Number.isFinite(o.s?.damage))
+}
+function archive(){
+ return {game:'墨潮',format:1,date:new Date().toISOString(),data:[best,cleared,soul,[...seen],tideRecord,prefs,musicOn?'on':'off',soundOn?'on':'off',noticeRead,tutorials,...slots]}
+}
+function validateArchive(file){
+ ensure(file.game==='墨潮'&&file.format===1&&arr(file.data,saveKeys.length)&&file.data.length===saveKeys.length)
+ safeValues(file)
+ let [b,c,m,s,r,v,music,sound,read,h,story,tide]=file.data
+ ensure(uint(b,8)&&uint(c,8)&&uint(m.clears,8)&&m.clears>=c&&uint(m.hero,5)&&levels(m.levels))
+ for(let k of ['balance','kills','bosses','interrupts','perfect','combos'])ensure(uint(m[k]))
+ ensure(arr(m.done)&&m.done.every(k=>deeds.some(d=>d[0]===k)))
+ ensure(ids(s,16)&&ids(m.heroes,6)&&ids(m.joins,5)&&ids(m.spells,5)&&arr(m.elements)&&m.elements.every(a=>reactions.some(r=>r[2]===a)))
+ ensure(['shake','numbers','light'].every(k=>typeof v[k]==='boolean')&&[music,sound].every(f=>f==='on'||f==='off')&&uint(read))
+ ensure(typeof h.off==='boolean'&&arr(h.done)&&h.done.every(v=>typeof v==='string'))
+ if(r!==null){
+ ensure(uint(r.wave)&&r.wave>0&&uint(r.hero,5)&&levels(r.lv)&&ids(r.picked,gifts.length)&&typeof r.date==='string')
+ validTowers(r.towers,false)
+ }
+ validRun(story,0);validRun(tide,1)
+ ensure((!story||story.stage===c)&&(!tide||m.clears===8&&(tide.phase!=='gift'||r)))
+ return file
+}
+function readSlots(){
+ try{
+ let h=JSON.parse(localStorage.getItem('mochao.tips'))
+ if(h&&typeof h.off==='boolean'&&Array.isArray(h.done))tutorials=h
+ }catch{}
+ runKeys.forEach((k,i)=>{
+ try{
+ let s=JSON.parse(localStorage.getItem(k));validRun(s,i)
+ if(s&&(i?endlessOpen():s.stage===cleared)){safeValues(s);slots[i]=s}
+ }catch{saveIssue='本机存档不可用，请检查存储权限或导入备份'}
+ })
+}
+function exportGame(){
+ try{
+ let data=JSON.stringify(validateArchive(archive()))
+ let url=URL.createObjectURL(new Blob([data],{type:'application/json'}))
+ let a=document.createElement('a')
+ a.href=url;a.download='墨潮存档-'+new Date().toISOString().slice(0,19).replace(/:/g,'-')+'.json'
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
+ saveText='已请求下载，请妥善保管 JSON 文件'
+ }catch{saveText='导出失败，当前进度未更改'}
+}
+const filePicker=document.createElement('input')
+filePicker.type='file';filePicker.accept='.json,application/json';filePicker.hidden=true;document.body.append(filePicker)
+filePicker.onchange=async()=>{
+ let f=filePicker.files[0];if(!f)return
+ try{
+ ensure(f.size<4000000)
+ let data=validateArchive(JSON.parse(await f.text()))
+ if(mode!=='settings')return
+ importDraft=data;mode='import'
+ }catch{saveText='无法识别该存档，已保留本机进度'}
+ filePicker.value='';draw(performance.now()/1000)
+}
+function applyImport(){
+ let previous
+ try{
+ validateArchive(importDraft)
+ previous=saveKeys.map(k=>localStorage.getItem(k))
+ // 写入失败时还原全部旧值，只触及墨潮的白名单键。
+ saveKeys.forEach((k,i)=>{
+ let v=importDraft.data[i]
+ if(v===null)localStorage.removeItem(k)
+ else localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v))
+ })
+ g=null;runPhase='';dirty=false;location.reload()
+ }catch{
+ if(previous)previous.forEach((v,i)=>{try{if(v===null)localStorage.removeItem(saveKeys[i]);else localStorage.setItem(saveKeys[i],v)}catch{}})
+ importDraft=null;mode='settings';saveText='导入失败，请检查存储权限与剩余空间'
+ }
+}
+
+// 封面只保留主线、无尽和三个常用入口。
 function home(){
-
- c.drawImage(cover,0,0,450,800);soundButton(307,15);musicButton(374,15)
+ c.drawImage(cover,0,0,450,800)
  noticeButton(19,15)
- txt('墨魂 '+soul.balance,220,36,18)
- box(20,552,410,62,P,2)
- btn(27,559,143,48,'守卷人 · '+keepers[soul.hero][0],()=>soulTab(0),false,16)
- btn(178,559,116,48,'天赋树',()=>soulTab(1),true)
- btn(302,559,121,48,'成就 '+soul.done.length+'/16',()=>soulTab(2),false,16)
- box(92,627,266,87,P,2)
- brush(103,640,244,59);txt(cleared===scrolls.length?'再 开 一 卷':cleared?'续战 · '+scrolls[cleared][0]:'开 卷 迎 敌',225,669,25,P)
- hit(90,625,270,90,continueRun)
- btn(24,729,143,48,'异兽录 '+seen.size+'/16',book, false,16);btn(177,729,96,48,'墨谱',()=>guide())
- btn(283,729,143,48,'',showTide,endlessOpen())
- let f=endlessOpen()?P:K
- txt('无尽模式',354,744,16,f)
- txt(endlessOpen()?'最高 '+(tideRecord?.wave||0)+' 波':'八关解锁 · '+soul.clears+'/8',354,764,13,f)
+ txt('墨魂 '+soul.balance,225,36,17)
+ btn(345,15,86,42,'设置',openSettings)
+ let s=slots[0]
+ box(63,506,324,104,P,2.5)
+ brush(76,518,298,55)
+ txt(s?'继 续 对 局':cleared===8?'再 开 一 卷':cleared?'继 续 闯 关':'开 卷 迎 敌',225,545,25,P)
+ txt(s?slotLabel(s):cleared===8?'八关全破 · 从第一关出发':chapter(cleared)+' · '+scrolls[cleared][0]+'    '+keepers[soul.hero][0]+'守卷',225,590,16)
+ hit(63,506,324,104,()=>s?resumeSlot(0):continueRun())
+ box(86,629,278,65,P,2)
+ txt(slots[1]?'续战无尽':'无尽模式',225,649,20)
+ txt(slots[1]?slotLabel(slots[1]):endlessOpen()?'历史最高 '+(tideRecord?.wave||0)+' 波':'通关八关后解锁 · '+soul.clears+'/8',225,677,14,D)
+ hit(86,629,278,65,showTide)
+ btn(21,725,129,53,'守卷堂',()=>soulTab(0))
+ btn(160,725,130,53,'图 鉴',()=>mode='library')
+ btn(300,725,129,53,'成就 '+soul.done.length+'/16',()=>soulTab(2),false,16)
+ if(saveIssue){brush(19,450,412,40);txt(saveIssue,225,470,15,P)}
 }
+function library(){
+ back='home';heading('图 鉴')
+ let topics=[['异兽录','已遇见 '+seen.size+' / 16'],['元素反应','八种组合 · 同一目标依次命中'],['融合塔','五种配方 · 双塔共用一个位置'],['墨宝','查看全部 '+gifts.length+' 项强化'],['画符诀','横划、竖划、画圈、交叉和长按']]
+ topics.forEach(([name,desc],i)=>{
+ let y=126+i*129
+ box(23,y,404,106,P,1.5)
+ local(84,y+54,1,()=>{
+ if(!i)bossPortrait({k:3},0,0,.98,0)
+ if(i===1){tower(2,P);line([-25,13,18,-23],2)}
+ if(i===2)citadel({k:1,lv:2,fusion:0},0)
+ if(i===3)stamp(0,0,'墨宝')
+ if(i===4){ring(0,0,26);line([-15,-15,15,15],3);line([-15,15,15,-15],3)}
+ })
+ txt(name,246,y+34,22);txt(desc,246,y+73,15,D);txt('›',402,y+51,28)
+ hit(23,y,404,106,()=>i?guide(i-1):book())
+ })
+}
+function openSettings(){settingsFrom=mode;mode='settings';saveText=''}
+function settings(){
+ back=settingsFrom;heading('设 置')
+ txt('声音与画面',225,131,20)
+ ;[['音乐',musicOn],['音效',soundOn]].forEach(([name,on],i)=>{
+ btn(38+i*193,160,180,52,name+'  '+(on?'开':'关'),()=>{
+ if(i)soundOn=!soundOn;else musicOn=!musicOn
+ try{localStorage.setItem(i?'mochao.sound':'mochao.music',(i?soundOn:musicOn)?'on':'off')}catch{}
+ },on)
+ })
+ ;[['shake','震动'],['numbers','数字'],['light','精简特效']].forEach(([k,name],i)=>btn(38+i*128,230,117,50,name+(prefs[k]?'开':'关'),()=>switchView(k),prefs[k],16))
+ btn(38,300,181,48,'新手提示  '+(tutorials.off?'关':'开'),()=>{tutorials.off=!tutorials.off;tip=null;saveTips()},!tutorials.off)
+ btn(231,300,181,48,'重新开启引导',()=>{tutorials={off:false,done:[]};saveTips();saveText='下次遇到相关操作时会显示提示'})
+ line([25,374,425,374],1.5)
+ txt('本机存档',225,407,21)
+ slots.forEach((s,i)=>{
+ let y=448+i*64
+ txt(i?'无尽':'主线',62,y,17)
+ txt(s?slotLabel(s):'暂无对局',211,y,15,D)
+ if(s&&settingsFrom==='home')btn(339,y-20,72,40,'放弃',()=>ask('放弃对局','本局布阵和进度将清除，已获墨魂保留。',()=>{
+ try{localStorage.removeItem(runKeys[i]);slots[i]=null;saveText='已放弃对局'}catch{saveText='本机写入失败'}
+ }),false,15)
+ })
+ txt('主线和无尽分别自动保存，数据只存于本机。',225,568,15)
+ btn(37,603,179,56,'导出存档',exportGame,true)
+ if(settingsFrom==='home')btn(233,603,179,56,'导入存档',()=>filePicker.click())
+ else txt('回封面后可导入',320,632,16)
+ txt(saveText||saveIssue||'换设备时，将导出的 JSON 文件传到新设备再导入。',225,694,15,D)
+ txt('存档包含对局、成长、图鉴、设置与无尽纪录',225,744,15)
+}
+function importPage(){
+ back='settings';heading('导 入 确 认')
+ let d=importDraft.data
+ txt('导入会替换本机进度',225,147,24)
+ txt('建议先导出本机存档，保留备份。',225,187,16)
+ box(23,228,404,271,P)
+ txt('本机',243,262,18);txt('待导入',356,262,18)
+ line([40,287,409,287],1,G)
+ ;[['已通关',soul.clears,d[2].clears],['墨魂',soul.balance,d[2].balance],['无尽纪录',tideRecord?.wave||0,d[4]?.wave||0],['进行中对局',slots.filter(Boolean).length,d.slice(10).filter(Boolean).length]].forEach(([n,a,b],i)=>{
+ let y=315+i*48
+ txt(n,107,y,17);txt(a,243,y,16);txt(b,356,y,16)
+ })
+ txt('主线   '+slotLabel(d[10]),225,539,16)
+ txt('无尽   '+slotLabel(d[11]),225,582,16)
+ btn(26,662,183,62,'取消',()=>{mode='settings';importDraft=null})
+ btn(227,662,197,62,'确认替换',applyImport,true)
+}
+let question=null
+function ask(title,desc,yes){question={from:mode,title,desc,yes};mode='ask'}
+function confirmPage(){
+ c.drawImage(paper,0,0,450,800)
+ box(22,240,406,298,P,2)
+ txt(question.title,225,299,26);txt(question.desc,225,361,16)
+ btn(44,427,171,62,'取消',()=>mode=question.from)
+ btn(235,427,171,62,'确认',()=>{let q=question;mode=q.from;q.yes()},true)
+}
+// 情境提示只在对应操作出现时展示，可直接操作或跳过整套引导。
+function saveTips(){try{localStorage.setItem('mochao.tips',JSON.stringify(tutorials))}catch{}}
+function teach(id,text){
+ if(tutorials.off||tutorials.done.includes(id)||g?.endless)return
+ tutorials.done.push(id);saveTips()
+ tip={id,text};tipTime=8
+}
+function hints(){
+ if(tutorials.off||g.endless||g.intro>0)return
+ if(mode==='ready'&&!g.towers.length&&g.wave===0&&sel<0)teach('build','先点下方的弩塔，再点路边的「＋」建塔。')
+ if(mode==='ready'&&sel>=0&&!g.towers.length)teach('place','点空位建塔，也可以拖动塔牌预览射程。')
+ if(mode==='ready'&&g.towers.length&&g.wave===0&&!focus&&sel<0)teach('start','点「迎战」开波，敌人会从潮口走向墨核。')
+ if(mode==='ready'&&g.wave===1&&!focus&&sel<0)teach('soul','守波获得墨魂，回封面可在守卷堂修习天赋。')
+ if(mode==='ready'&&g.towers.some(a=>a.lv>=2&&!a.partner&&g.towers.some(b=>b.lv>=2&&!b.partner&&recipe(a,b)>=0)))
+ teach('fuse','已有相配的二阶塔，选中主塔后点「融合」。')
+ if(mode==='fight'&&!tip&&g.foes.length&&g.mana>=sealPrice(0)&&!focus)teach('spell','点「画符」，在敌人身上横划一笔斩墨。')
+ if(mode==='fight'&&!tip&&g.combos)teach('combo','两种攻击接连命中同一敌人，可触发反应。')
+ if(mode==='fight'&&g.boss?.hp>0)teach('boss','首领蓄力时，点画符再画叉可打断技能。')
+ if(!tip||tipTime<=0||timer>0)return
+ let gift=mode==='gift',y=gift?720:4,w=gift?426:307
+ box(8,y,w,53,P,1.7)
+ let at=tip.text.indexOf('，')+1
+ if(!at||at>14||tip.text.length-at>14)at=Math.ceil(tip.text.length/2)
+ let lines=gift?[tip.text]:[tip.text.slice(0,at),tip.text.slice(at)]
+ lines.forEach((v,i)=>txt(v,8+(w-62)/2,y+(gift?26:16+21*i),15))
+ line([w-53,y+6,w-53,y+47],1,G);txt('跳过',w-23,y+26,16)
+ buttons.unshift({x:w-53,y,w:61,h:53,fn:()=>{tutorials.off=true;tip=null;saveTips()}},{x:8,y,w,h:53,fn:()=>{tip=null}})
+}
+
 function heading(title){
  c.drawImage(paper,0,0,450,800)
  txt(title,225,55,34);line([24,95,426,95],2)
@@ -2097,9 +2409,9 @@ function towerPanel(){
  if(a.lv<2){say('主副塔均须二阶 · 暂停可查配方');return}
  resume=mode;mode='pick'
  },false,16)
- btn(336,706,102,74,(a.partner?'合售 ':'出售 ')+refund,()=>{
+ btn(336,706,102,74,(a.partner?'合售 ':'出售 ')+refund,()=>ask(a.partner?'出售融合塔':'出售防御塔','将返还 '+refund+' 金币，确认出售？',()=>{
  g.cash+=refund;g.towers.splice(g.towers.indexOf(a),1);clear()
- },false,16)
+ }),false,16)
 }
 // 图谱在局内暂停计时，也可从封面浏览
 function guide(tab=0){guideBack=mode;guideTab=tab;guidePage=0;mode='guide'}
@@ -2112,7 +2424,7 @@ function manual(){
  seals.forEach(([symbol,name,cost,desc],i)=>{
  let y=251+i*83
  box(21,y-34,408,71,P)
- txt(symbol,61,y,27);txt(name,130,y-12,20);txt(sealPrice(i,guideBack==='home'?soul.hero:g.hero)+' 能量',130,y+13,14)
+ txt(symbol,61,y,27);txt(name,130,y-12,20);txt(sealPrice(i,['home','library'].includes(guideBack)?soul.hero:g.hero)+' 能量',130,y+13,14)
  txt(desc,301,y,15)
  })
  txt('斩墨与天雷划过目标所在的行或列',225,663,16)
@@ -2169,7 +2481,7 @@ function reward(){
  txt(name,203,y+32,22,q===3?A:K)
  txt(desc,255,y+71,15)
  box(323,y+15,53,30,q===3?A:K,0);txt(rarity[q],349,y+30,16,P)
- hit(48,y,354,103,()=>{apply();g.newAwards=[];g.picked.push(id);mode='ready'})
+ hit(48,y,354,103,()=>{apply();g.newAwards=[];g.picked.push(id);tip=null;mode=runPhase='ready';saveRun()})
  })
  btn(54,606,143,59,'查阅墨谱',()=>guide(2))
  btn(211,606,183,59,g.refresh?'免费重抽 '+g.refresh:'已重抽',()=>{if(g.refresh){g.refresh--;deal(g.choices)}},!!g.refresh)
@@ -2199,7 +2511,7 @@ function hud(){
  txt(g.endless?'第 '+(Math.floor(g.wave/4)*4+4)+' 波 · '+beasts[rulers[rulerIndex(g.wave+1)]][0]:themes[stage]+' · '+beasts[rulers[stage]][0],119,669,15)
  txt(g.endless?'最高 '+(tideRecord?.wave||0)+' 波'+(g.wave>=20?' · 持续伤害抵抗 '+Math.round(Math.min(.85,(g.wave-19)*.025)*100)+'%':''):terrainNotes[stage],119,690,14)
  }else txt(sel<0?(preparing?'点塔牌布防':'点画符 · 横竖圈叉或长按'):(types[sel]+'塔 · '+['速射','范围伤害','减速','连锁','持续伤害','重型爆破','群切'][sel]+' · '+(1/stats({k:sel,lv:1,path:0}).gap).toFixed(2)+' 次/秒'),117,680,15)
- if(preparing)btn(239,661,196,39,(g.wave+1)%4?'迎战  →':beasts[rulers[rulerIndex(g.wave+1)]][0]+' 来袭  →',wave,true)
+ if(preparing)btn(239,661,196,39,(g.wave+1)%4?'迎战  →':beasts[rulers[rulerIndex(g.wave+1)]][0]+' 来袭  →',launchWave,true)
  else txt('余敌  '+(g.left+g.foes.length)+'   ·   '+(misty()?'起雾 · 射程缩短':'守住墨核'),336,681,15)
  }
  for(let i=0;i<7;i++){
@@ -2208,7 +2520,7 @@ function hud(){
  local(x+22,730,.68,()=>tower(i,P))
  txt(types[i],x+22,754,15)
  txt(lock?'锁':cost[i],x+22,773,15)
- hit(x-1,708,48,78,()=>{if(lock)return say('守过第 4 波永久解锁');sel=sel===i?-1:i})
+ hit(x-1,708,48,78,()=>{if(lock)return say('守过第 4 波永久解锁');tip=hoverPad=null;sel=sel===i?-1:i})
  }
  btn(350,708,89,78,'',skill,g.mana>=sealPrice(0))
  txt('画符',394,733,19,g.mana>=sealPrice(0)?P:K)
@@ -2248,18 +2560,24 @@ function overlay(){
  }
  if(paused){
  noticeButton(19,12)
-
- ;[['shake','震动'],['numbers','数字'],['light','精简']].forEach(([key,name],i)=>{
- btn(66+i*108,313,102,39,name+(prefs[key]?'开':'关'),()=>switchView(key),prefs[key],15)
- })
- soundButton(196,12);musicButton(258,12);btn(66,362,157,42,'墨宝 '+g.picked.length+(g.endless?'':' / 7'),()=>{treasurePage=0;mode='bag'});btn(230,362,154,42,'查阅墨谱',()=>guide());btn(96,416,123,42,'继续',()=>mode=resume,true);btn(230,416,124,42,'异兽录',book)}
- btn(96,465,258,52,g.endless?'重开无尽':'重试本关',g.endless?beginTide:start,!paused)
- btn(96,535,258,52,'返回封面',()=>{clear();mode='home'})
+ btn(95,313,260,47,resume==='ready'?'继续布防':'继续战斗',()=>mode=resume,true)
+ btn(66,370,157,42,'本局墨宝 '+g.picked.length,()=>{treasurePage=0;mode='bag'})
+ btn(230,370,154,42,'设置',openSettings)
+ btn(66,417,157,42,'查阅墨谱',()=>guide())
+ btn(230,417,154,42,'异兽录',book)
+ }
+ let retry=g.endless?beginTide:start
+ btn(96,465,258,52,g.endless?'重开无尽':'重试本关',paused?()=>ask('重新开始','本局布阵和进度将清除，已获墨魂保留。',retry):retry,!paused)
+ btn(96,535,258,52,paused?'保存并返回':'返回封面',()=>{saveRun();runPhase='';clear();mode='home'})
  }
 }
 function draw(time){
  scoreMix();painted=mode;buttons=[];seed=78
  if(mode==='tide')return tideHall()
+ if(mode==='settings')return settings()
+ if(mode==='library')return library()
+ if(mode==='ask')return confirmPage()
+ if(mode==='import')return importPage()
  if(mode==='training')return training()
  if(mode==='news')return notices()
  if(mode==='guide')return manual()
@@ -2274,7 +2592,8 @@ function draw(time){
  if(mode==='ink'){inkPanel();return}
  if(mode==='fight')bossBanner()
  if(mode==='pick'||mode==='confirm')return forge()
- if(mode==='gift'){buttons=[];return reward()}
+ if(mode==='gift'){buttons=[];reward();teach('gift','选墨宝强化本局，不合适可免费重抽。');hints();return}
+ if(['ready','fight'].includes(mode))hints()
  if(!['fight','ready'].includes(mode))overlay()
  if(timer>0){brush(76,120,298,44);txt(msg,225,142,16,P)}
 }
@@ -2282,7 +2601,20 @@ function target(e){
  let a=canvas.getBoundingClientRect(),x=(e.clientX-a.left)*450/a.width,y=(e.clientY-a.top)*800/a.height
  return buttons.find(b=>x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h)
 }
+// 支持点选和拖动两种建塔方式。只在松手时结算拖建费用。
+let dragCard=null,repeatCard=-1
+function freePad(e){
+ let q=pointOf(e)
+ return pads.find(p=>dist(p,q)<32&&!g.towers.some(t=>t.pad===p))||null
+}
 canvas.onpointermove=e=>{
+ if(e.isPrimary&&dragCard===e.pointerId&&repeatCard>=0&&pointOf(e).y<705){
+ sel=repeatCard;repeatCard=-1
+ }
+ if(e.isPrimary&&sel>=0&&(dragCard===e.pointerId||e.pointerType==='mouse')&&['ready','fight'].includes(mode)){
+ let p=freePad(e)
+ if(p!==hoverPad){hoverPad=p;if(mode==='ready')draw(performance.now()/1000)}
+ }
  canvas.style.cursor=target(e)?'pointer':mode==='ink'?'crosshair':'default'
  penMove(e)
 }
@@ -2297,34 +2629,56 @@ canvas.onpointerdown=e=>{
  }
  return
  }
- if(b){timer=0;b.fn()}else if(['ready','fight'].includes(mode))clear()
+ if(b){
+ let card=['ready','fight'].includes(mode)&&!focus&&b.y===708&&b.w===48
+ let prior=sel;timer=0;b.fn()
+ repeatCard=card&&sel===-1?prior:-1
+ if(card&&(sel>=0||repeatCard>=0)&&!timer){dragCard=e.pointerId;canvas.setPointerCapture(dragCard)}
+ saveRun()
+ }else if(['ready','fight'].includes(mode))clear()
  syncAudio()
  draw(performance.now()/1000)
 }
 canvas.onpointerup=e=>{
+ if(e.pointerId===dragCard){
+ dragCard=hoverPad=null
+ if(repeatCard>=0&&pointOf(e).y<705)sel=repeatCard
+ repeatCard=-1
+ if(sel>=0&&['ready','fight'].includes(mode)){
+ let p=freePad(e)
+ if(p){place(p);saveRun()}
+ draw(performance.now()/1000)
+ }
+ return
+ }
  if(mode!=='ink'||e.pointerId!==penId)return
- penMove(e);finishPen();draw(performance.now()/1000)
+ penMove(e);finishPen();saveRun();draw(performance.now()/1000)
 }
-canvas.onpointercancel=e=>{if(e.pointerId===penId)stroke=slash=penId=null}
+canvas.onpointercancel=e=>{if(e.pointerId===dragCard){dragCard=hoverPad=null;painted=''};if(e.pointerId===penId)stroke=slash=penId=null}
+window.addEventListener('pagehide',saveRun)
 document.onvisibilitychange=()=>{
  if(audioCtx)syncAudio()
- if(document.hidden)reflect()
+ if(document.hidden){reflect();saveRun();dragCard=hoverPad=null}
  if(document.hidden&&mode==='ink')closePen()
  if(document.hidden&&mode==='fight'){pause();draw(last/1000)}
 }
 let last=0,painted=""
 function frame(now){
  let dt=Math.min(.08,(now-last)/1000);last=now
- let active=mode==="ink"||mode==="fight"||timer>0||painted!==mode
+ let guiding=!!tip&&['ready','fight','gift'].includes(mode)
+ if(guiding&&timer<=0&&(tipTime-=dt)<=0)tip=null
+ let active=guiding||mode==="ink" ||mode==="fight"||timer>0||painted!==mode
  timer-=dt
  if(mode==="fight")g.slow=Math.max(0,g.slow-dt)
  for(let left=dt*speed*(g?.slow>0?.32:1);left>0&&mode==='fight';left-=1/60)update(Math.min(left,1/60))
  if(dirty&&mode==='fight'&&Math.floor(g.clock*2)!==g.lastSave){
  g.lastSave=Math.floor(g.clock*2);reflect()
  }
+ if(mode==='fight'&&now-saveAt>1200)saveRun()
  if(active)draw(now/1000)
  requestAnimationFrame(frame)
 }
+readSlots()
 requestAnimationFrame(frame)
 </script>
 </html>
