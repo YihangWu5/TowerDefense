@@ -140,12 +140,16 @@ const branches=[['连弩','重矢'],['烈焰','扩散'],['极寒','碎冰'],['�
 let best=0
 try{best=+localStorage.getItem('mochao.best')||0}catch{}
 let mode='home',resume,g,sel=-1,focus=null,buttons=[],msg='',timer=0,speed=1
-// 路线以列、行的拐点编码，四关按固定顺序推进
+// 路线以列、行的拐点编码，八关按固定顺序推进
 const scrolls=[
  ['曲水关','双折长道 · 适合交叉火力','00 01 51 53 03 05 45 47'],
  ['松隐谷','纵向山谷 · 守住中段','50 56 36 31 11 17'],
  ['回月城','外城绕行 · 守城补给 +20 金','07 47 40 00 05 25 22'],
- ['断桥渡','短路急袭 · 密集来敌','00 02 32 30 50 54 14 17']]
+ ['断桥渡','短路急袭 · 密集来敌','00 02 32 30 50 54 14 17'],
+ ['熔炉窟','熔岩裂隙 · 引敌入阵','00 50 52 12 14 54 56 06 07'],
+ ['万骨原','骨军复生 · 坚守末路','50 51 01 03 43 45 05 07 57'],
+ ['天宫墟','两路汇流 · 共守一核','00 02 22 24 04 07 57 54 34'],
+ ['墨渊海','墨潮侵蚀 · 分散布阵','00 50 57 07 02 32 35 15']]
 // 只记录已攻克的关数。旧版最佳波数继续用于永久解锁。
 let cleared=0
 try{
@@ -160,7 +164,7 @@ function continueRun(){
  if(cleared===scrolls.length)saveProgress(0)
  stage=cleared;start()
 }
-const chapter=i=>'第'+ '一二三四'[i]+'关'
+const chapter=i=>'第'+ '一二三四五六七八'[i]+'关'
 function trace(i){
  let a=[],x,y
  for(let v of scrolls[i][2].split(' ')){
@@ -170,23 +174,32 @@ function trace(i){
  }
  return a
 }
-let stage=0,map,road,end,pads
+let stage=0,map,road,end,pads,altRoad,landmarks
 function loadMap(){
  road=trace(stage);end=road.length-1;pads=[]
+ altRoad=stage===6?[...road.slice(0,4).map(p=>({x:384-p.x,y:p.y})),...road.slice(4)]:null
  for(let y=0;y<8;y++)for(let x=0;x<6;x++){
  let p={x:60+x*66,y:151+y*66}
- if(!road.some(q=>dist(p,q)<1))pads.push(p)
+ if(!road.some(q=>dist(p,q)<1)&&!altRoad?.some(q=>dist(p,q)<1))pads.push(p)
  }
+ // 优先将远离道路的格子留给地标
+ let cells=[...pads],score=p=>road.filter(q=>dist(p,q)<133).length
+ cells.sort((a,b)=>score(a)-score(b));landmarks=[]
+ for(let p of cells)if(landmarks.length<3&&landmarks.every(q=>dist(p,q)>126))landmarks.push(p)
+ pads=pads.filter(p=>!landmarks.includes(p))
  map=drawMap()
 }
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
-function pos(d){
- let a=road[Math.floor(d)],b=road[Math.ceil(d)],k=d%1
+function pos(d,alt=false){
+ let route=alt&&altRoad||road,a=route[Math.floor(d)],b=route[Math.ceil(d)],k=d%1
  return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k}
 }
 function clear(){side=0;mate=null;sel=-1;focus=null;timer=0}
 function start(){
- loadMap();g={left:0,clock:0,combos:0,fields:[],echo:[],deaths:[],labels:[],shake:0,slow:0,picked:[],mods:new Set(),wave:0,hp:15,cash:155+(stage===2?20:0)+(best>=2?20:0),mana:40,towers:[],foes:[],shots:[],fx:[],power:1,rate:1,reach:0,bonus:0,charge:1,choices:[]}
+ reflect()
+ let lv=soul.levels.slice()
+
+ loadMap();g={hero:soul.hero,lv,souls:0,leaks:0,built:0,slain:0,medals:[],newAwards:[],unlock:"",intro:0,eruption:5,rune:null,boss:null,left:0,clock:0,combos:0,fields:[],echo:[],deaths:[],labels:[],shake:0,slow:0,picked:[],mods:new Set(),wave:0,hp:15,cash:155+[0,0,20,0,35,45,60,75][stage]+(best>=2?20:0)+lv[6]*5,mana:40+lv[4]*5,towers:[],foes:[],shots:[],fx:[],power:1+lv[0]*.04,rate:1,reach:0,bonus:0,charge:1+lv[5],choices:[]}
  speed=1;clear();mode='ready'
 }
 function say(t){msg=t;timer=1.6}
@@ -257,40 +270,388 @@ function deal(exclude=[]){
  g.choices=choices
 }
 function wave(){
- clear();mode='fight';g.wave++;g.combos=0;g.resonance=0;g.left=7+g.wave*2+stage;g.delay=0;g.echo=[]
+ clear();mode='fight';g.wave++;g.combos=0;g.resonance=0;g.boss=null;g.rune=null;g.left=7+g.wave*2+Math.min(stage,5);g.delay=0;g.echo=[]
 }
 function victory(){
- record(g.wave);clear();g.shots=[];g.fx=[];g.fields=[];g.labels=[];g.echo=[];g.deaths=[];g.shake=g.slow=0
+ finishWave();clear();g.shots=[];g.fx=[];g.fields=[];g.labels=[];g.echo=[];g.deaths=[];g.shake=g.slow=0
  if(g.wave===8){saveProgress(stage+1);mode='win';return}
  g.cash+=30;mode='gift'
- g.refresh=1;deal()
+ g.refresh=1+g.lv[8]+Number(g.hero===0);deal()
 }
 // 怪物名、生命倍率、速度倍率、漏怪损伤、特性、应对
 const beasts=[
  ['墨鬼',1,1,1,'随潮成群行进','用火塔或炮塔覆盖弯道'],
  ['疾鸦',.68,1.66,1,'快速穿过火力空隙','冰塔减速，配合连弩'],
  ['铁面',2,.72,2,'厚甲抵消 20% 直接伤害','持续毒伤可穿透护甲'],
- ['山君',7,.64,6,'守关首领，步缓血厚','集中过路火力，保留泼墨'],
+ ['山君',7,.64,6,'虎啸召援，残血时扑杀','画圈困住冲锋的山君'],
  ['纸盾',1,.96,1,'抵挡前两次直接攻击','用速射弩先破盾'],
  ['药灵',1.12,.9,1,'每两秒为邻敌回复 6% 生命','用范围火力尽早击杀'],
  ['跳魇',.9,1.05,1,'每三秒向前跃进一格','在落点附近部署重炮'],
  ['缚骨',1.55,.94,2,'不受减速影响，仍可冻结','优先使用毒塔或重弩'],
  ['双生',1.1,.86,2,'死亡后裂成两只小墨鬼','预留连锁或范围攻击'],
- ['潮主',9,.61,8,'第四关终波，每五秒重生护盾','连弩破盾，毒塔持续削血']]
+ ['墨渊之主',9,.61,8,'生甲、噬能，狂怒时封塔召援','蓄力期画叉，阻断噬墨'],
+ ['百鬼灯笼',7,.62,6,'引来疾鸦，借附近敌人回血','先清杂兵，竖划天雷'],
+ ['无面僧',7,.63,6,'纸人挡伤，敲钟封塔，分身惑敌','横斩纸人，封印钟声'],
+ ['玄冰蛟',7.5,.61,7,'寒息封塔，凝甲后加速','横斩破盾，困阵阻击'],
+ ['赤焰鬼王',7.6,.65,7,'喷发熔弹，封锁临近炮塔','分散炮塔，画叉解封'],
+ ['白骨将军',8,.62,7,'召回骨军，凝骨成盾','泼墨扫兵，连弩破甲'],
+ ['堕天神像',8.3,.61,8,'倒退减伤，狂怒时封锁全场','蓄力时画叉打断']]
 let seen=new Set(),page=0,back
 try{seen=new Set(JSON.parse(localStorage.getItem('mochao.seen')||'[]'))}catch{}
+// 局外成长与战斗存档分开；各关开局时应用所选守卷人和已点天赋。
+const keepers=[
+ ['书生','每轮三选一多一次免费重抽'],
+ ['剑客','弩箭贯穿后方一敌，叠加穿云再穿一敌'],
+ ['道士','元素反应伤害提高 30%'],
+ ['墨匠','防御塔进化费用降低 20%'],
+ ['游僧','每波结束恢复 1 点墨核生命'],
+ ['画师','画符消耗的能量降低 20%']]
+const talentData=[
+ ['砺锋','全塔攻击','每级提升所有防御塔的攻击力 4%'],
+ ['会心','暴击几率','每级增加 4% 几率让直接命中伤害翻倍'],
+ ['先登','首塔二阶','每关第一座新建的塔直接升至二阶'],
+ ['相生','元素连携','每级提升元素反应伤害 7%'],
+ ['蓄灵','开局能量','每级额外获得 5 点开局能量'],
+ ['归元','击杀回能','击杀非召唤敌人额外回复 1 点能量'],
+ ['积谷','开局金币','每级额外获得 5 枚开局金币'],
+ ['回收','出售返还','每级提高 5 个百分点，最多返还 80%'],
+ ['博览','额外重抽','每轮三选一多一次免费重抽']]
+const trainingCosts=[[8,14,20],[18,26],[38]]
+const deeds=[
+ ['初试锋芒','守住第 1 波','best',1,6],
+ ['墨守','单关守住 4 波','best',4,8],
+ ['初战告捷','攻克第一关','clears',1,12],
+ ['斩将','击杀 5 位首领','bosses',5,15],
+ ['百鬼退散','累计击杀 100 名敌人','kills',100,10],
+ ['千军尽墨','累计击杀 1000 名敌人','kills',1000,25],
+ ['五符俱全','施放全部五种符术','spells',5,15],
+ ['断法','用封印打断首领蓄力','interrupts',1,10],
+ ['相生相克','触发 8 种元素反应','elements',8,20],
+ ['天衣无缝','累计触发 100 次反应','combos',100,12],
+ ['双塔合璧','第一次合塔','joins',1,10],
+ ['巧夺天工','集齐五种融合塔','joins',5,25],
+ ['滴水不漏','一关内无漏怪通关','perfect',1,20],
+ ['八关全破','攻克全部八关','clears',8,40],
+ ['异兽通鉴','收录全部 16 种异兽','seen',16,25],
+ ['各显神通','用六位守卷人分别通关','heroes',6,30]]
+let soul={balance:0,hero:0,levels:Array(9).fill(0),done:[],kills:0,bosses:0,interrupts:0,perfect:0,combos:0,
+ clears:cleared,heroes:[],joins:[],spells:[],elements:[]}
+let metaFrom='home',tab=0,leaf=0,medalPage=0,trainingNote='',storeFailed=false,dirty=false
+try{
+ const old=JSON.parse(localStorage.getItem('mochao.soul.v1'))
+ if(old&&Array.isArray(old.levels)&&old.levels.length===9&&Array.isArray(old.done))Object.assign(soul,old)
+}catch{}
+function saveSoul(){
+ try{localStorage.setItem('mochao.soul.v1',JSON.stringify(soul));storeFailed=false;dirty=false}
+ catch{storeFailed=true}
+}
+function progressOf(key){
+ if(key==='best')return best
+ if(key==='seen')return seen.size
+ return Array.isArray(soul[key])?soul[key].length:soul[key]
+}
+function collect(key,value){
+ if(!soul[key].includes(value))soul[key].push(value)
+ dirty=true
+}
+function earn(n,run=g){
+ soul.balance+=n
+ if(run)run.souls+=n
+ dirty=true
+}
+function checkDeeds(run=g){
+ let changed=false
+ for(let [name,,key,goal,prize] of deeds){
+ if(soul.done.includes(name)||progressOf(key)<goal)continue
+ soul.done.push(name);earn(prize,run);changed=true
+ if(run){run.medals.push(name);run.newAwards.push(name+'  +'+prize)}
+ }
+ if(changed)saveSoul()
+}
+function finishWave(){
+ let old=best
+ record(g.wave)
+ g.unlock=old<2&&best>=2?'永久解锁 · 开局金币 +20':old<4&&best>=4?'永久解锁 · 雷塔':''
+ earn(2)
+ if(g.hero===4)g.hp=Math.min(15,g.hp+1)
+ if(g.wave===8){
+ g.firstWin=stage+1>soul.clears
+ if(g.firstWin){earn(25);soul.clears=stage+1}
+ if(!g.leaks)soul.perfect++
+ collect('heroes',g.hero)
+ }
+ checkDeeds();saveSoul()
+}
+function reflect(){
+ if(!dirty)return
+ checkDeeds()
+ if(dirty)saveSoul()
+}
+window.addEventListener('pagehide',reflect)
+function soulTab(which){
+ metaFrom=mode;mode='training';tab=which;medalPage=0;trainingNote='';leaf=0
+}
+function trainingBlocked(i){return i%3!==0&&!soul.levels[i-1]}
+function learn(i){
+ let price=trainingCosts[i%3][soul.levels[i]]
+ if(trainingBlocked(i)||!price||soul.balance<price)return
+ soul.balance-=price;soul.levels[i]++;saveSoul()
+ trainingNote=talentData[i][0]+' 已升至 '+soul.levels[i]+' 级'
+}
+// 守卷人墨像
+function keeperArt(id,x,y,scale=1){
+ local(x,y,scale,()=>{
+ seed=76+id
+ ring(0,0,37,P,1.2,G)
+ if(id===1||id===5){
+ line([-30,24,26,-35],5,K)
+ if(id===1)line([7,-30,23,-15],4)
+ else poly([17,-28,19,-40,31,-47,29,-34,23,-26],D)
+ }
+ if(id===3) {line([22,27,28,-21],5);box(16,-24,23,11,K)}
+ poly([-30,26,-22,7,-9,1,9,1,23,9,30,26,10,34,-10,34],K)
+ for(let k=0;k<6;k++)line([-27+k*4,24,-17+k*3,11],.9,G)
+ line([-13,4,0,20,14,4],2,P);line([0,20,-6,31],1,P)
+ ring(0,-8,15,K)
+ poly([-12,-10,-2,-14,12,-9,9,0,2,7,-8,2],P,1.8)
+ line([-8,-6,-3,-5],1.8);line([5,-5,9,-6],1.8)
+ if(id===0){box(-15,-28,30,14,K);line([-12,-17,13,-17],1.6,P);box(-26,9,17,18,P);txt('文',-18,18,12)}
+ if(id===1){poly([-28,-10,0,-29,29,-10],K);line([-21,-12,21,-12],1,P);line([-10,1,11,0],5)}
+ if(id===2){box(-7,-33,14,13,K);line([-15,-23,13,-23],2);poly([-6,2,2,21,7,2],K);ring(14,22,6,P)}
+ if(id===3){line([-13,-13,13,-12],5,P);box(-10,-12,8,6,D);box(2,-12,8,6,D)}
+ if(id===4){ring(0,-11,14,P,1.8);line([-10,-8,-3,-7],1.6);line([4,-7,10,-8],1.6);for(let k=-4;k<=4;k++)dot(k*4,23-Math.abs(k)*3,2.1,P)}
+ if(id===5){ring(-8,-25,7,K);line([-16,-20,10,-13],2,P);for(let n=0;n<4;n++)line([-12,-9,-19,5,-27,8+n*3],2)}
+ })
+}
+function training(){
+ back=metaFrom;heading('守 卷 堂')
+ txt('墨魂 '+soul.balance,368,55,17)
+ ;['守卷人','天赋树','成就 '+soul.done.length+'/'+deeds.length].forEach((name,i)=>btn(18+i*140,110,132,46,name,()=>{tab=i;trainingNote=''},tab===i,16))
+ if(tab===0){
+ txt('点选守卷人 · 进入下一关或重试时生效',225,188,16)
+ keepers.forEach(([name,trait],i)=>{
+ let x=19+i%2*211,y=216+Math.floor(i/2)*163,on=soul.hero===i
+ box(x,y,201,148,P,on?3.3:1.2)
+ if(on){box(x+5,y+5,191,138,null,1);stamp(x+178,y+38,'出战')}
+ keeperArt(i,x+59,y+53,.99)
+ txt(name,x+128,y+54,23)
+ let split=[5,8,6,7,6,7][i]
+ let rows=i===1?trait.split('，'):[trait.slice(0,split),trait.slice(split)]
+ rows.forEach((str,j)=>txt(str,x+100,y+(rows.length===1?114:104)+j*21,15))
+ hit(x,y,201,148,()=>{soul.hero=i;saveSoul()})
+ })
+ txt('当前守卷人 · '+keepers[soul.hero][0],225,732,19)
+ }else if(tab===1){
+ txt('每条路径由上而下修习，前置达到一级即可',225,185,15)
+ ;['兵道','术道','财道'].forEach((n,i)=>{
+ let x=85+i*140
+ brush(x-43,209,86,34);txt(n,x,226,18,P)
+ line([x,243,x,533],2,D)
+ })
+ talentData.forEach(([name,brief],i)=>{
+ let x=85+Math.floor(i/3)*140,y=298+i%3*102,lv=soul.levels[i],locked=trainingBlocked(i)
+ box(x-60,y-40,120,80,P,leaf===i?3.5:1.3,locked?G:K)
+ txt(name,x,y-19,19,locked?G:K);txt(brief,x,y+4,14,D)
+ let n=trainingCosts[i%3].length
+ for(let k=0;k<n;k++)ring(x+15*(k-(n-1)/2),y+25,4,k<lv?K:null)
+ hit(x-60,y-40,120,80,()=>{leaf=i;trainingNote=''})
+ })
+ let level=soul.levels[leaf],tariff=trainingCosts[leaf%3],price=tariff[level],locked=trainingBlocked(leaf)
+ txt(talentData[leaf][0]+' · '+level+' / '+tariff.length,225,579,22)
+ txt(talentData[leaf][2],225,612,16)
+ let allowed=!locked&&price&&soul.balance>=price
+ btn(80,644,290,56,locked?'先修习'+talentData[leaf-1][0]:!price?'已满级':allowed?'修习 · '+price+' 墨魂':'还差 '+(price-soul.balance)+' 墨魂',()=>learn(leaf),!!allowed,19)
+ txt(trainingNote||'天赋永久保留 · 进入下一关或重试时生效',225,729,15)
+ }else{
+ txt('成就达成后，墨魂自动入账',225,185,16)
+ deeds.slice(medalPage*4,medalPage*4+4).forEach(([name,desc,key,goal,prize],i)=>{
+ let y=215+i*111,ok=soul.done.includes(name),n=Math.min(goal,progressOf(key))
+ box(20,y,410,98,P,1.4)
+ if(ok)stamp(53,y+48,'达成')
+ else ring(53,y+48,15,null,1,G)
+ txt(name,149,y+27,20);txt('墨魂 +'+prize,348,y+27,16)
+ txt(desc,189,y+57,15,D);txt(n+' / '+goal,350,y+57,14)
+ rect(87,y+78,312,5,L);rect(87,y+78,312*n/goal,5,K)
+ })
+ btn(31,674,114,54,'上一页',()=>medalPage=(medalPage+3)%4)
+ txt((medalPage+1)+' / 4',225,701,18)
+ btn(305,674,114,54,'下一页',()=>medalPage=(medalPage+1)%4,true)
+ }
+ txt(storeFailed?'浏览器未能保存，当前进度仅在本次有效':'守波 +2  ·  首领 +5 / 10  ·  首次通关 +25',225,771,14,D)
+}
+
+// 旧版已有的最佳波次、已通章节和异兽录可补记对应成就
+checkDeeds(null)
+
 function monster(k,hp,d=0,small=false){
- if(!seen.has(k)){seen.add(k);try{localStorage.setItem('mochao.seen',JSON.stringify([...seen]))}catch{}}
- return {...pos(d),tags:{},lock:0,bleed:0,arrow:0,tilt:0,d,k,hp,max:hp,small,v:(1.03+g.wave*.055)*(1+stage*.04)*beasts[k][2],cold:0,flash:0,age:0,shield:k===4||k===9?2:0,freeze:0,mark:0,burn:0,poison:0}
+ if(!seen.has(k)){seen.add(k);dirty=true;try{localStorage.setItem('mochao.seen',JSON.stringify([...seen]))}catch{}}
+ return {...pos(d),silence:0,rush:0,guard:0,ward:0,tags:{},lock:0,bleed:0,arrow:0,tilt:0,d,k,hp,max:hp,small,v:(1.03+g.wave*.055)*(1+Math.min(4,stage)*.04)*beasts[k][2],cold:0,flash:0,age:0,shield:k===4||k===9?2:0,freeze:0,mark:0,burn:0,poison:0}
 }
 // 首次出场关卡从零计，图鉴收藏与本局刷怪规则互相独立
-const debut=[0,0,0,0,1,1,2,2,3,3]
+const debut=[0,0,0,0,1,1,2,2,3,7,1,2,3,4,5,6]
 function spawn(){
  let w=g.wave,n=--g.left,deck=[[0],[0,1,0],[2,1,0,4],[4,0,2,1],[5,0,2,6,1],[6,7,1,4,5],[8,0,4,7,6,2],[7,5,8,2,1,6,4]][w-1].filter(id=>debut[id]<=stage)
  if(stage===0&&w>=3)deck=w<5?[0,1,0,2,0,0]:w<7?[1,1,0,0,2,0]:[0,1,0,2,0,1]
- let k=n===0&&w%4===0?(w===8&&stage===3?9:3):deck[n%deck.length]
- g.foes.push(monster(k,Math.round([32,38,40,48][stage]*1.61**(w-1)*(1+Math.max(0,w-3)*[.05,.111,.121,.16][stage])*beasts[k][1])))
- g.delay=.94-w*.045-stage*.025
+ let boss=n===0&&w%4===0,k=boss?rulers[stage]:deck[n%deck.length]
+ let power=[32,38,39,42,43,43,46,53][stage]*1.61**(w-1)*(1+Math.max(0,w-3)*[.05,.111,.115,.12,.12,.123,.147,.19][stage])
+ let e=monster(k,Math.round(power*beasts[k][1]*(boss&&w===4?.77:1)))
+ if(altRoad&&n%2){e.alt=true;Object.assign(e,pos(0,true))}
+ if(stage===5&&!boss&&n%4===0)e.revive=true
+ if(boss)bornBoss(e)
+ g.foes.push(e)
+ g.delay=.94-w*.045-Math.min(4,stage)*.025
+}
+// 八位首领共享蓄力、阶段切换和封印规则；技能和外形独立
+const rulers=[3,10,11,12,13,14,15,9]
+const techniques=[
+ ['虎啸','扑杀','百兽奔袭'],['引灯','借命','百鬼夜行'],['纸人替身','镇魂钟','无相分身'],['寒息','冰甲','踏冰急袭'],
+ ['熔岩弹','火山震荡','烈焰封塔'],['招魂','骨盾','亡军复起'],['天罚','逆转','众生寂静'],['墨甲','噬墨','万潮归渊']]
+const themes=['竹林古道','雨夜孤村','荒寺古刹','冰封渡口','地底熔炉','万骨战场','天宫残墟','无尽墨海']
+const terrainNotes=['竹影随风 · 无额外限制','雨夜导电 · 雷塔伤害 +25%','暮钟起雾 · 间歇缩短射程','冰面疾行 · 冰晶路段加速','熔岩喷发 · 裂隙灼伤群敌','残骨复生 · 部分敌人再起','云门移形 · 双向来敌','墨潮侵蚀 · 蚕食路旁塔位']
+function bornBoss(e){
+ g.boss=e;e.boss=true;e.phase=0;e.next=1.8;e.warn=0;e.cycle=0
+ g.intro=1.45;clear();g.mana=Math.max(g.mana,40)
+ towerSound(5);towerSound(3,true)
+}
+function summon(e,kind,n,decoy=false){
+ for(let i=0;i<n&&g.foes.length<42;i++){
+ let d=Math.max(0,Math.min(end-1,e.d+(decoy?i?1.1:-1.1:-(i+1)*.53)))
+ let b=monster(kind,Math.round(e.max*(decoy?.055:.04)),d,true)
+ b.copy=decoy;b.v=decoy?e.v:b.v*.88
+ if(decoy)b.owner=e
+ g.foes.push(b)
+ }
+}
+function bossAI(e,dt){
+ let phase=e.hp/e.max<=.3?2:e.hp/e.max<=.6?1:0
+ if(phase>e.phase){
+ e.phase=phase;e.next=.25;e.warn=0;quake(3);fx(e,0,55)
+ floatText(e,phase===1?'变阵':'狂怒',true)
+ }
+ if(e.silence>0||e.freeze>0)return
+ if(!e.warn){
+ e.next-=dt
+ if(e.next>0)return
+ e.warn=1.3;e.targets=[...g.towers].sort((a,b)=>dist(a,e)-dist(b,e)).slice(0,1+(phase===2?1:0))
+ return
+ }
+ e.warn-=dt
+ if(e.warn>0)return
+ e.warn=0;e.next=3.4-phase*.54;e.cycle++
+ let q=e.phase,targets=e.targets
+ let jam=(duration,list=targets)=>{for(let t of list)for(let gun of parts(t)){gun.mute=duration;fx(e,0,0,gun)}}
+ let rush=()=>e.rush=1.25+q*.25
+ let armor=()=>e.shield=2+q
+ let reinforcements=()=>summon(e,0,1+q)
+ switch(e.k){
+ case 3:if(q!==1)reinforcements();if(q)rush();break
+ case 10:
+ if(q!==1)summon(e,1,q+1)
+ if(q)for(let b of around(e,155))if(b!==e&&!b.boss){e.hp=Math.min(e.max,e.hp+b.hp*.65);b.hp=0;fx(b,0,0,e);break}
+ break
+ case 11:
+ if(!q){summon(e,0,2);e.ward=2.4}
+ if(q===1)jam(1.9)
+ if(q===2)summon(e,0,2,true)
+ break
+ case 12:if(!q)jam(1.5);else if(q===1)armor();else rush();break
+ case 13:
+ for(let t of targets){fx(e,5,0,t);fx(t,5,68);for(let b of g.towers)if(dist(t,b)<72)jam(.95+q*.28,[b])}
+ if(q)quake(5);if(q===2)armor();break
+ case 14:
+ if(q!==1)for(let i=0;i<=q;i++){
+ let d=Math.min(end-1,Math.max(0,e.d-1+i*.85))
+ g.foes.push(monster(7,e.max*.035,d,true));fx(pos(d),0,28)
+ }
+ if(q)armor();break
+ case 15:
+ if(!q)jam(1.45)
+ if(q===1){e.d=Math.max(.1,e.d-.7);e.guard=2}
+ if(q===2)jam(.95,g.towers)
+ break
+ case 9:
+ armor()
+ if(q)g.mana=Math.max(0,g.mana-10)
+ if(q===2){jam(1.2);reinforcements();rush()}
+ break
+ }
+ fx(e,0,75);quake(2.6);towerSound([5,4,3,2,1,5,3,0][stage],true)
+ floatText(e,techniques[stage][q],true)
+}
+function bossBar(e){
+ let s=e.silence>0?'封印 '+Math.ceil(e.silence)+'秒':e.freeze>0?'定身':e.warn>0?'将施展 '+techniques[stage][e.phase]:['初阵','变阵','狂怒'][e.phase]
+ txt(beasts[e.k][0],68,673,18)
+ txt(s,222,673,15);txt(Math.ceil(e.hp/e.max*100)+'%',382,673,16)
+ rect(21,688,408,9,M);rect(21,688,408*e.hp/e.max,9,K)
+ for(let x of [.3,.6])rect(21+408*x,686,2,13,P)
+}
+function bossBanner(){
+ let b=g.boss
+ if(!b||g.intro<=0)return
+ let t=1.45-g.intro
+ c.save();c.globalAlpha=Math.min(1,t*6,g.intro*4)
+ local(-120*Math.max(0,1-t*4),0,1,()=>{
+ brush(4,300,442,151)
+ for(let i=0;i<25;i++)dot(20+r()*410,304+(i%2?145:0)+j(10),r()*4)
+ ring(94,376,55,P,2,W);bossPortrait(b,94,381,1.48,t)
+ txt(themes[stage]+'  ·  '+(g.wave===4?'前哨':'守关'),293,337,16,P)
+ txt(beasts[b.k][0],293,380,38,P)
+ txt('画 × 封印，打断蓄力',293,423,16,P)
+ })
+ c.restore()
+}
+function bossPortrait(e,x,y,scale,t){
+ let id=rulers.indexOf(e.k)
+ local(x,y,scale,()=>{
+ let body=e.flash>0?G:K
+ if(id===0){
+ for(let s of [-1,1])local(0,0,1,()=>{
+ poly([s*6,-17,s*21,-28,s*19,-8,s*28,-3,s*21,4,s*26,12,s*7,15],body)
+ for(let i=0;i<3;i++)line([s*23,i*6-4,s*12,i*5-1],1.6,P)
+ })
+ poly([-19,-10,-11,-21,11,-21,19,-10,15,14,0,24,-15,14],body)
+ txt('王',0,-12,14,P)
+ for(let s of [-1,1])poly([s*13,6,s*9,21,s*5,8],P)
+ }else if(id===1){
+ for(let s of [-1,1]){line([0,-16,s*22,-10,s*24,9],2);ring(s*24,10,6,P,2);dot(s*24,10,3)}
+ ring(0,-2,22,body,2);for(let i=-3;i<=3;i++)line([-17,i*4,18,i*4],.85,G)
+ box(-12,-27,24,6,K);box(-10,16,20,6,K)
+ for(let i=-2;i<=2;i++)line([i*3,20,i*4+sin(t*5)*3,30],2)
+ }else if(id===2){
+ ring(0,-9,21,null,2);ring(0,-9,18,null,1)
+ poly([-28,23,-14,-7,0,-19,14,-7,28,23],body)
+ poly([-10,-15,0,-24,10,-15,7,-1,0,5,-7,-1],P,2)
+ line([-19,4,4,19,19,4],2,P)
+ for(let i=0;i<8;i++)dot(-14+i*4,8+sin(i*.45)*6,1.7,P)
+ line([21,21,21,-10],3);ring(21,-14,5,P,2);return
+ }else if(id===3){
+ for(let n=6;n>=1;n--){let u=sin(n*.8+t*3)*15;ring(u,n*3.9,12-n*.8,body);line([u-5,n*4,u,n*4+3,u+5,n*4],1,W)}
+ for(let s of [-1,1])poly([0,4,s*28,-7,s*18,-10,s*25,-27,s*8,-12],P,2)
+ poly([-18,-10,-8,-20,9,-20,19,-10,7,11,-7,11],body)
+ }else if(id===4){
+ for(let s of [-1,1]){
+ poly([0,10,s*29,21,s*24,1,s*31,-18,s*18,-11,s*21,-32,s*4,-15],body)
+ line([s*14,10,s*24,12,s*19,0,s*25,-10],1.6,P)
+ }
+ ring(0,-1,18,body);poly([-8,5,0,15,8,5],P)
+ }else if(id===5){
+ for(let s of [-1,1]){line([-s*21,20,s*21,-17],4);poly([s*14,-12,s*26,-26,s*23,-12],P,2)}
+ ring(0,-1,18,P,2);box(-9,8,18,12,P,2)
+ for(let i=-2;i<=2;i++)line([i*3,10,i*3,19],1)
+ for(let s of [-1,1])ring(s*7,-2,5,K)
+ poly([-21,-8,-12,-23,0,-30,13,-22,21,-8],body)
+ line([-16,-12,16,-12],1,W);return
+ }else if(id===6){
+ ring(0,0,29,null,1.5);ring(0,0,25,null,1)
+ for(let i=0;i<8;i++)local(0,0,1,()=>poly([-4,-11,0,-34,4,-11],body),i*pi/4+t*.55)
+ ring(0,0,17,body);ring(0,-10,4,P);dot(0,-10,2)
+ }else{
+ for(let i=0;i<10;i++)local(0,0,1,()=>poly([-6,-10,-7,-23,sin(t*3+i)*7,-32,4,-19,6,-10],body),i*.628)
+ ring(0,0,19,body);ring(0,-9,8,P);dot(0,-9,5);dot(1,-11,2,W)
+ }
+ for(let s of [-1,1])line([s*13,-4,s*4,0],3,P)
+ line([-6,6,0,9,6,6],1.7,P)
+ },sin(t*4)*.06)
 }
 // 反应、进化和融合。命中印记独立于持续伤害，避免反应递归触发
 const reactions=[
@@ -370,7 +731,8 @@ function react(e,k,d){
  let other=e.tags[k===a?b:a]
  if(!other||now-other.time>2.25)continue
  e.lock=now+.75;e.tags={};g.combos++
- let hit=(d+other.power)*.52
+ soul.combos++;collect('elements',name)
+ let hit=(d+other.power)*.52*(1+g.lv[3]*.07+(g.hero===2?.30:0))
  if(has(77)&&g.combos%3===0)later(e,5,hit*1.8,108,.23)
  if(has(78))mana(4)
  if(has(79))g.resonance=now+2
@@ -450,8 +812,8 @@ function stats(t){
  let haste=perk(6,6)&&t.x!==undefined&&guns().some(b=>b!==t&&b.k===6&&dist(t,b)<=145)?1.25:1
  let k=t.k,a=t.path===1,b=t.path===2
  if(g.resonance>g.clock)haste*=1.3
- return {range:[134,122,124,144,138,160,127][k]+g.reach+(!k&&has(2)?55:0),
- damage:[16,27,12,23,12,60,21][k]*g.power*1.65**(t.lv-1)*(b&&k!==1?2.1:a&&k===1?1.85:1)*(!k&&has(2)?1.2:1),
+ return {range:Math.round(([134,122,124,144,138,160,127][k]+g.reach+(!k&&has(2)?55:0))*(misty()?.84:1)),
+ damage:(stage===1&&k===3?1.25:1)*[16,27,12,23,12,60,21][k]*g.power*1.65**(t.lv-1)*(b&&k!==1?2.1:a&&k===1?1.85:1)*(!k&&has(2)?1.2:1),
  gap:[.52,1.38,.81,1.12,.87,2.1,.89][k]/g.rate/haste*(a&&!k?.46:1),
  radius:k===5?(a?105:72):(b?118:83)+(has(4)?40:0),slow:a?.19:.5,chain:(a?5:3)+(has(9)?3:0)}
 }
@@ -465,7 +827,7 @@ function place(p){
  let t=g.towers.find(t=>t.pad===p)
  if(t){let same=focus===t;clear();if(!same)focus=t;return}
  if(sel<0)return say('先点下方塔牌，再点空地')
- buy(cost[sel],()=>{g.towers.push({...p,pad:p,k:sel,count:0,path:0,lv:1,cd:0,paid:cost[sel]});clear()})
+ buy(cost[sel],()=>{let lv=g.lv[2]&&g.built===0?2:1;g.built++;g.towers.push({...p,pad:p,k:sel,count:0,path:0,lv,cd:0,paid:cost[sel]});clear()})
 }
 function fx(p,k,size=16,to=null){
  if(g.fx.length>=70)g.fx.shift()
@@ -475,20 +837,36 @@ function hurt(e,n,dotDamage=false,crit=false){
  if(e.hp<=0)return
  if(!dotDamage&&e.shield){e.shield--;fx(e,5,18);return}
  if(!dotDamage){e.flash=.104;e.tilt=Math.random()<.5?-1:1}
- let damage=n*(e.mark>0?1.35:1)*(e.k===2&&!dotDamage?.8:1)
+ if(e.ward>0&&e.silence<=0){
+ let paper=g.foes.find(b=>b.small&&b.hp>0&&dist(b,e)<135)
+ if(paper){hurt(paper,n,dotDamage);return}
+ }
+ if(!dotDamage&&g.lv[1]&&Math.random()<.04*g.lv[1]){crit=true;n*=2}
+ let damage=n*(e.guard>0?.4:1)*(e.mark>0?1.35:1)*(e.k===2&&!dotDamage?.8:1)
  e.hp-=damage
  if(crit||damage>e.max*.55&&!dotDamage)floatText(e,(crit?'暴击 ':'')+Math.round(damage))
  if(e.hp>0)return
- if(e.k===8)for(let i of [0,.42])g.foes.push(monster(0,e.max*.29,Math.max(0,e.d-i),true))
- if(!e.small){g.cash+=3+g.bonus;mana(g.charge+2)}
+ if(e.boss)for(let b of g.foes)if(b.owner===e)b.hp=0
+ if(e.revive&&e.silence<=0){
+ let bone=monster(0,Math.round(e.max*.27),e.d,true)
+ g.foes.push(bone);floatText(bone,'复生')
+ }
+ if(e.k===8&&e.silence<=0)for(let i of [0,.42]){
+ let b=monster(0,e.max*.29,Math.max(0,e.d-i),true)
+ b.alt=e.alt;Object.assign(b,pos(b.d,b.alt));g.foes.push(b)
+ }
+ if(!e.small){g.slain++;soul.kills++;dirty=true;g.cash+=3+g.bonus;mana(g.charge+2)}
  if(e.burn>0&&perk(1,6))for(let b of around(e,98))burn(b,e.heat*2)
  if(e.freeze>0&&perk(2,8))later(e,2,e.max*.35,96,.08)
  if(e.poison>0){
  if(perk(4,5))later(e,4,e.venom*1.6,92,.09)
  if(perk(4,7))mana(6)
  }
- let boss=e.k===3||e.k===9
- if(boss){quake(6);g.slow=.36;floatText(e,'破阵',true)}
+ let boss=e.boss
+ if(boss){
+ soul.bosses++;let bounty=g.wave===8?10:5;earn(bounty);reflect()
+ floatText(e,'墨魂 +'+bounty)
+ quake(6);g.slow=.36;floatText(e,'破阵',true)}
  g.deaths.push({x:e.x,y:e.y,life:.5,boss,seed:Math.floor(Math.random()*5000)+1})
  fx(e,0,boss?69:24)
 }
@@ -503,7 +881,7 @@ function blast(p,s,k){
  if(perk(1,7)&&b===p)d+=s.damage
  if(has(3)||perk(1,4)||perk(1,6)||perk(1,10))burn(b,s.damage)
  }else{
- if(has(16)&&[2,3,9].includes(b.k))d*=2
+ if(has(16)&&(b.boss||b.k===2))d*=2
  if(perk(5,5)&&dist(p,b)<40)d*=2
  if(has(17)){b.cold=1.6;b.slow=.4}
  if(perk(5,3))b.freeze=Math.max(b.freeze,.5)
@@ -573,9 +951,11 @@ function impact(o){
  if(perk(0,7)&&e.hp<e.max*.3)d*=3
  e.arrow=.34
  react(e,k,s.damage);hurt(e,d*(crit?4:1),false,crit)
- if(has(0)){
- let b=g.foes.find(b=>b.hp>0&&b.d<e.d&&dist(b,e)<120)
- if(b){fx(e,0,0,b);hurt(b,s.damage*.8)}
+ if(has(0)||g.hero===1){
+ let count=Number(has(0))+Number(g.hero===1)
+ for(let b of g.foes.filter(b=>b.hp>0&&b.d<e.d&&dist(b,e)<120).slice(0,count)){
+ fx(e,0,0,b);hurt(b,s.damage*.8)
+ }
  }
  }
 }
@@ -620,15 +1000,145 @@ function fire(t,e,s,targets){
  }
  shoot(e)
 }
+// 画符：独立瞄准状态，按逻辑坐标采样，兼容触屏、触控笔与鼠标
+const seals=[
+ ['一','斩墨',25,'横扫整行，穿甲斩击'],
+ ['丨','天雷',35,'纵贯整列，附带雷印'],
+ ['○','困阵',30,'圈内定身 3 秒'],
+ ['×','封印',40,'交点附近禁技 5 秒'],
+ ['按','泼墨',60,'长按半秒，全屏泼墨']]
+let stroke=null,slash=null,penId=null,penStart=0,penHint=''
+function sealPrice(i,hero=g?.hero){return Math.round(seals[i][2]*(hero===5?.8:1))}
 function skill(){
- if(g.mana<60)return say('需要 60 能量')
- if(mode!=='fight'||!g.foes.length)return say('等敌人入场后释放')
- g.mana-=60
- for(let e of g.foes){hurt(e,75+e.max*.28,true);fx(e,0,38);e.cold=2;e.slow=.15}
+ if(mode!=='fight'||!g.foes.some(e=>e.hp>0))return say('敌人入场后，点画符再落笔')
+ if(g.mana<sealPrice(0))return say('至少需要 '+sealPrice(0)+' 能量')
+ clear();mode='ink';stroke=slash=penId=null;penHint=''
+}
+function closePen(){
+ stroke=slash=penId=null;mode='fight'
+}
+function pointOf(e){
+ const a=canvas.getBoundingClientRect()
+ return {x:(e.clientX-a.left)*450/a.width,y:(e.clientY-a.top)*800/a.height}
+}
+function penMove(e){
+ if(mode!=='ink'||e.pointerId!==penId||!stroke)return
+ let q=pointOf(e);q.x=Math.max(0,Math.min(450,q.x));q.y=Math.max(111,Math.min(654,q.y))
+ if(dist(q,stroke.at(-1))>2)stroke.push(q)
+}
+function inkLine(pts,fade=1){
+ if(!pts?.length)return
+ c.save();c.lineCap='round';c.globalAlpha=fade
+ dot(pts[0].x,pts[0].y,6)
+ for(let n=1;n<pts.length;n++){
+ let a=pts[n-1],b=pts[n],w=2+6*(1-n/pts.length)**.6+1.5*sin(n*.43)
+ line([a.x,a.y,b.x,b.y],w,K,.4)
+ line([a.x-3,a.y+3,b.x-3,b.y+3],.8,D)
+ if(n%5===1)dot(b.x+j(7),b.y+j(6),r()*2)
+ }
+ c.restore()
+}
+function inkPanel(){
+ buttons=[]
+ rect(0,656,450,144,P)
+ txt(penHint||'战场已暂停 · 在目标处画符，松手施放',180,677,15)
+ btn(354,661,81,38,'取消',closePen)
+ for(let i=0;i<5;i++){
+ let [icon,name]=seals[i],cost=sealPrice(i),x=10+i*87,f=g.mana>=cost?K:G
+ box(x,707,80,78,P,1.4,f);txt(icon,x+40,726,22,f)
+ txt(name+' '+cost,x+40,751,15,f)
+ txt(['横划','竖划','画圈','两笔','长按'][i],x+40,772,13,f)
+ }
+ inkLine(slash);inkLine(stroke)
+ if(stroke?.length&&stroke.length<8&&stroke.every(p=>dist(p,stroke[0])<16)){
+ let q=stroke[0],d=Math.min(1,(performance.now()-penStart)/550)
+ for(let i=0;i<28*d;i++)dot(q.x+21*sin(i*pi/14),q.y-21*cos(i*pi/14),2)
+ if(d===1)txt('松手泼墨',Math.max(44,Math.min(406,q.x)),Math.max(127,q.y-34),17)
+ }
+}
+function crossing(a,b,c,d){
+ let x=b.x-a.x,y=b.y-a.y,u=d.x-c.x,v=d.y-c.y,den=x*v-y*u
+ if(!den||Math.abs(den)<dist(a,b)*dist(c,d)*.48)return
+ let h=c.x-a.x,k=c.y-a.y,t=(h*v-k*u)/den,w=(h*y-k*x)/den
+ if(t>.04&&t<.96&&w>.04&&w<.96)return {x:a.x+x*t,y:a.y+y*t}
+}
+function finishPen(){
+ let pts=stroke,a=pts[0],b=pts.at(-1),length=0
+ stroke=penId=null
+ for(let i=1;i<pts.length;i++)length+=dist(pts[i-1],pts[i])
+ let xs=pts.map(p=>p.x),ys=pts.map(p=>p.y)
+ let w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys)
+ let center={x:Math.min(...xs)+w/2,y:Math.min(...ys)+h/2}
+ if(Math.max(w,h)<22&&performance.now()-penStart>=520)return cast(4,center,0,[pts])
+ if(slash){
+ let q=crossing(slash[0],slash.at(-1),a,b)
+ if(q&&dist(a,b)>32&&length<dist(a,b)*1.45)return cast(3,q,102,[slash,pts])
+ slash=null;penHint='两笔要相交 · 请重新画符';return
+ }
+ if(Math.min(w,h)>38&&dist(a,b)<Math.max(w,h)*.41&&length>2.15*Math.max(w,h)&&Math.min(w,h)>.47*Math.max(w,h))
+ return cast(2,center,Math.max(64,(w+h)/4+10),[pts])
+ if(dist(a,b)>=40&&length<dist(a,b)*1.35){
+ if(w>h*1.75)return cast(0,center,49,[pts])
+ if(h>w*1.75)return cast(1,center,46,[pts])
+ slash=pts;penHint='再斜划一笔交叉成 × · 封印';return
+ }
+ // 也接受一笔连写的交叉符
+ if(pts.length>=4&&Math.min(w,h)>40){
+ for(let i=1;i<pts.length;i++)for(let k=i+2;k<pts.length;k++){
+ let q=crossing(pts[i-1],pts[i],pts[k-1],pts[k])
+ if(q&&dist(pts[0],q)>15&&dist(b,q)>15)return cast(3,q,102,[pts])
+ }
+ }
+ penHint='未识别 · 横划、竖划、画圈、画叉或长按'
+}
+function cast(id,p,radius,lines){
+ let [,name]=seals[id],cost=sealPrice(id)
+ let targets=g.foes.filter(e=>e.hp>0&&(id===4|| (id===0?Math.abs(e.y-p.y):id===1?Math.abs(e.x-p.x):dist(e,p))<=radius))
+ slash=null
+ if(g.mana<cost){penHint='能量不足 · '+name+'需要 '+cost;return}
+ if(!targets.length){penHint='未覆盖敌人 · 请重新落笔';return}
+ g.mana-=cost;closePen();collect('spells',id)
+ if(id===3&&targets.some(e=>e.boss&&e.warn>0))soul.interrupts++
+ reflect()
+ g.rune={id,p,radius,lines,life:.62}
+ towerSound([6,3,2,4,5][id],true);quake(id===4?4:2)
+ for(let e of targets){
+ if(id===0){e.shield=0;hurt(e,55+e.max*.17,true)}
+ if(id===1){e.mark=2.5;fx({x:p.x,y:112},3,0,e);hurt(e,65+e.max*.19,true);react(e,3,15*g.wave)}
+ if(id===2)e.freeze=Math.max(e.freeze,3)
+ if(id===3){e.silence=5;e.shield=0;e.mark=5;e.guard=0;e.rush=0;e.warn=0;e.next=2.4;e.ward=0}
+ if(id===4){hurt(e,75+e.max*.28,true);fx(e,0,38);e.cold=2;e.slow=.15}
+ }
+ if(id===3)for(let t of guns())t.mute=0
+ floatText(p,name,true)
+}
+function runeFx(){
+ let o=g.rune;if(!o||o.life<=0)return
+ let {id,p,radius,lines,life}=o,d=1-life/.62
+ c.save();c.globalAlpha=Math.min(1,life*3)
+ for(let pts of lines)inkLine(pts,life/.62)
+ if(id===0)for(let i=0;i<6;i++)line([0,p.y+j(14),p.x,p.y+j(6),450,p.y+j(14)],i?1:7,K,1.4)
+ if(id===1)line([p.x,110,p.x+12,337,p.x-9,398,p.x,655],4,colors[3],6)
+ if(id===2||id===3){
+ ring(p.x,p.y,radius,K+'0c',3);ring(p.x,p.y,radius-6,null,1)
+ for(let n=0;n<8;n++){let u=n*pi/4+d;txt(id===3?'禁':'困',p.x+radius*cos(u),p.y+radius*sin(u),17)}
+ }
+ if(id===4)for(let i=0;i<70;i++){let a=i*2.4,v=d*(90+r()*510);dot(p.x+cos(a)*v,p.y+sin(a)*v,r()*12)}
+ c.restore()
 }
 // 固定小步长模拟，支持倍速
 function update(dt){
+ if(g.intro>0){g.intro=Math.max(0,g.intro-dt);return}
+ if(g.rune)g.rune.life-=dt
  tickEffects(dt)
+ if(stage===4&&(g.eruption-=dt)<=0&&topEnemy()){
+ let p=topEnemy();later(p,5,40+g.wave*20,85,.7,false,true);g.eruption=5
+ }
+ if(stage===7&&(g.eruption-=dt)<=0&&g.towers.length){
+ let t=g.towers[Math.floor(g.clock/5)%g.towers.length]
+ for(let b of parts(t))b.mute=1.6
+ fx(t,0,40);g.eruption=5
+ }
  if(g.left&&(g.delay-=dt)<=0)spawn()
  for(let e of g.foes){
  if(e.hp<=0)continue
@@ -638,21 +1148,22 @@ function update(dt){
  if(e.burn>0)hurt(e,e.heat*dt,true)
  if(e.poison>0)hurt(e,e.venom*dt,true);else e.stacks=0
  if(e.hp<=0)continue
- for(let key of ['cold','flash','bleed','arrow','freeze','burn','poison','mark'])e[key]-=dt
- if(e.k===5&&tick(2)){fx(e,0,65);for(let b of g.foes)if(b!==e&&b.hp>0&&dist(b,e)<110)b.hp=Math.min(b.max,b.hp+.06*b.max)}
- if(e.k===9&&tick(5))e.shield=2
+ for(let key of ['cold','flash','bleed','arrow','freeze','burn','poison','mark','silence','guard','rush','ward'])e[key]-=dt
+ if(e.k===5&&e.silence<=0&&tick(2)){fx(e,0,65);for(let b of g.foes)if(b!==e&&b.hp>0&&dist(b,e)<110)b.hp=Math.min(b.max,b.hp+.06*b.max)}
+ if(e.boss)bossAI(e,dt)
  if(e.freeze<=0){
- if(e.k===6&&tick(3)){fx(e,0);e.d++}
- e.d+=e.v*dt*(e.cold>0&&e.k!==7?e.slow:1)
+ if(e.k===6&&e.silence<=0&&tick(3)){fx(e,0);e.d++}
+ e.d+=e.v*dt*(e.rush>0?1.9:1)*(stage===3&&Math.floor(e.d)%5<2?1.22:1)*(e.cold>0&&e.k!==7?e.slow:1)
  }
  if(e.d>=end){
- e.hp=0;g.hp=Math.max(0,g.hp-beasts[e.k][3]);fx(road[end],0,45)
- if(!g.hp){mode='lose';return}
- }else Object.assign(e,pos(e.d))
+ e.hp=0;g.leaks++;g.hp=Math.max(0,g.hp-beasts[e.k][3]);fx(road[end],0,45)
+ if(!g.hp){reflect();clear();mode='lose';return}
+ }else Object.assign(e,pos(e.d,e.alt))
  }
  g.foes.sort((a,b)=>b.d-a.d)
  for(let t of guns()){
  t.recoil=Math.max(0,(t.recoil||0)-dt)
+ if(t.mute>0){t.mute-=dt;continue}
  if((t.cd-=dt)>0)continue
  let s=stats(t),targets=g.foes.filter(e=>e.hp>0&&dist(e,t)<s.range),e=t.k===4?targets.find(b=>b.poison<=0)||targets[0]:targets[0]
  if(!e)continue
@@ -676,44 +1187,168 @@ function update(dt){
  }
 }
 // 静态地图缓存
-function drawMap(){return layer(()=>{
- c.drawImage(paper,0,0,450,800)
- for(let i=0;i<260;i++){
- let x=r()*450,y=117+r()*530
- for(let k=0;k<4;k++)line([x,y,x+j(5),y-r()*8],.7,M)
+// 八卷地图。大面积纹理只绘一次，动态天气与地形危险分开更新。
+function bamboo(x,y,s){
+ local(x,y,s,()=>{
+ for(let m=0;m<4;m++)local(m*10-13,0,1,()=>{
+ for(let i=0;i<4;i++){
+ let v=-i*32
+ line([0,v,0,v-31],5,D);line([-1,v,-1,v-30],1,L)
+ line([-4,v-30,4,v-30],1.5)
+ if(i<1)continue
+ let a=m%2?1:-1
+ line([0,v,a*22,v-18,a*39,v-22],1.3)
+ for(let k=0;k<6;k++){
+ let u=a*(9+4*k),h=v-9-k*2
+ poly([u,h,u+a*6,h-4,u+a*(10+r()*13),h+j(15),u+a*8,h+1],k%2?K:G,0)
  }
- // 每卷独有的边景与路面刻纹
- for(let side of [10,439]){
- for(let y=165;y<649;y+=79){
- if(stage===1)pine(side,y+18,.32)
- if(stage===2)for(let n=0;n<5;n++)box(side-8+(n%2)*3,y+n*13,13,12,L,.8,G)
- if(stage===3)for(let n=0;n<6;n++)line([side-8,y+n*9,side,y+n*9-5,side+8,y+n*9],1,G)
  }
+ },j(.24))
+ })
+}
+function house(x,y,s){
+ local(x,y,s,()=>{
+ box(-28,-36,56,36,D,2)
+ for(let n=-2;n<=2;n++){box(n*10-3,-25,6,13,P,1);line([n*10,-25,n*10,-12],1)}
+ for(let n=0;n<2;n++){eave(41-n*9,-33-n*12)}
+ line([-39,-34,-39,-18],1);ring(-39,-13,6,P,2);line([-39,-18,-39,-7],2)
+ })
+}
+function skull(x,y,s){
+ local(x,y,s,()=>{
+ ring(0,0,13,P,2);box(-6,7,12,8,P);dot(-5,0,4);dot(5,0,4)
+ for(let n=-1;n<=1;n++)line([n*3,9,n*3,14],1)
+ },j(.7))
+}
+function crest(x,y,s){
+ local(x,y,s,()=>{
+ for(let m=0;m<7;m++){
+ let p=[-49,22+m*2,-26,8+m*2]
+ for(let a=-.35;a<3.8;a+=.17)p.push(-cos(a)*(23-m*2),-sin(a)*(23-m*2)+m*2)
+ line(p,m%2?1.5:2.5,m%2?G:P)
  }
- let route=road.flatMap(p=>[p.x,p.y])
+ for(let i=0;i<24;i++)dot(16+j(13),-14+j(10),r()*2,P)
+ })
+}
+function landmark(stage,x,y,s){
+ local(x,y,s,()=>{
+ if(stage===0)bamboo(0,31,.58)
+ if(stage===1)house(1,21,.65)
+ if(stage===2)pagoda(0,31,.51,3)
+ if(stage===3){
+ poly([-32,8,34,4,18,18,-20,18],K)
+ line([-5,5,-5,-32],2);poly([-4,-30,24,-3,-4,0],P,2)
+ for(let i=0;i<4;i++)line([-33+j(7),23+i*3,30+j(6),23+i*3],1,G)
+ }
+ if(stage===4){
+ poly([-35,25,-24,-9,-14,-4,-8,-24,5,-14,19,-30,26,1,35,25],K)
+ for(let i=0;i<8;i++)line([j(20),22,j(12),8,j(18),-5],1.4,P)
+ }
+ if(stage===5){
+ line([-16,28,2,-32],3);poly([2,-32,31,-27,23,-19,30,-11,-4,-16],K)
+ txt('亡',12,-22,12,P);skull(-3,14,1);skull(13,22,.6)
+ }
+ if(stage===6){
+ for(let n of [-1,1]){box(n*15-4,-23,8,51,P,2);line([n*15,-20,n*15,24],1,G)}
+ eave(32,-22);line([-27,-9,27,-9],4)
+ }
+ if(stage===7)crest(0,3,.8)
+ })
+}
+function scenery(){
+ if([1,4,7].includes(stage))rect(0,110,450,545,[1,7].includes(stage)?D:G)
+ if(stage===6)rect(0,110,450,545,L)
+ for(let n=0;n<300;n++){
+ let x=r()*450,y=110+r()*545
+ if(!stage){
+ for(let i=0;i<4;i++)line([x,y,x+j(6),y-r()*8],.75,M)
+ }else if(stage===1)line([x,y,x-11,y+30],.6,G)
+ else if(stage===2){let w=r()*16;line([x-w,y,x+w,y],1,L)}
+ else if(stage===3)line([x,y,x+12,y-5,x+31,y-4],1,M)
+ else if(stage===4){let p=[x,y,x+j(23),y-20,x+24,y-15,x+18,y+13];poly(p,D,1.3,L);hatch(p,x-20,y-21,45,39,K)}
+ else if(stage===5){line([x-7,y-4,x+7,y+4],1.5,M);dot(x+7,y+4,2,M)}
+ else if(stage===6){for(let i=0;i<3;i++)line([x-24,y+i*3,x-7,y+i*3,x,y-6+i*3,x+14,y-6+i*3],1,P)}
+ else{let p=[];for(let i=0;i<25;i++)p.push(x+i*3,y+sin(i*.25)*4);line(p,.8,n%3?G:L)}
+ }
+ for(let side of [10,439])for(let y=173;y<715;y+=109){
+ if(!stage)bamboo(side,y,.87)
+ if(stage===1){pine(side,y,.96);house(side,y,.53)}
+ if(stage===2){line([side,y-114,side,y],12,G);for(let i=0;i<7;i++)box(side-8,y-i*16,16,14,L,1)}
+ if(stage===3)for(let i=0;i<5;i++){let u=y-i*23;poly([side-8,u,side+5,u-38,side+11,u-11,side+5,u+6],W,1,G)}
+ if(stage===4)line([side,y-109,side+j(10),y-64,side+j(12),y],3,P,3)
+ if(stage===5){line([side,y-100,side+4,y+10],3,D);skull(side,y,.84)}
+ if(stage===6)pagoda(side,y,.53,4)
+ if(stage===7)crest(side,y,.8)
+ }
+}
+function lane(points){
+ let route=points.flatMap(p=>[p.x,p.y])
  c.lineJoin='round';c.lineCap='round'
- line(route,50,K,1);line(route,46,L,1)
- for(let i=0;i<end;i++){
- let p=road[i],q=road[i+1]
+ line(route,52,K,1.3);line(route,48,stage===3?M:L,1)
+ if(stage===3||stage===6)line(route,42,W,.8)
+ if(stage===7)line(route,39,P,2)
+ for(let i=0;i<points.length-1;i++){
+ let p=points[i],q=points[i+1]
  local(p.x,p.y,1,()=>{
- for(let k=0;k<14;k++){let x=k*5;line([x,21,x+5,17+j(3)],.75,G)}
- for(let k=0;k<20;k++){let x=r()*66,y=j(20);line([x,y,x+j(6),y+j(2)],.8,M)}
- if(stage===2){line([5,-19,5,19],1,M);line([5,0,66,0],1,M)}
- if(stage===3)for(let v=5;v<65;v+=12)line([v,-20,v,20],1,G)
- line([26,-6,34,0,26,6],2,K)
+ for(let n=0;n<15;n++){let x=n*4.5;line([x,22,x+4,17+j(3)],.72,G)}
+ if(!stage)for(let a=0;a<5;a++){let x=a*13,y=j(14);line([x,y,x+7,y-2,x+11,y+1],1,M)}
+ if(stage===1)for(let v=0;v<3;v++){let x=v*22;line([x,-20,x,1,x+11,1,x+11,20],.85,G);line([x,1,x+22,1],1,G)}
+ if(stage===2||stage===6){line([0,-20,0,20],1,G);line([0,0,66,0],1,M);for(let a of [-1,1])line([0,a*17,66,a*17],1,G)}
+ if(stage===3){
+ if(i%5<2){for(let a=0;a<5;a++)line([a*13,-20,a*13+10,0,a*13-3,20],1,M)}
+ else for(let v=0;v<66;v+=11){box(v,-19,10,38,L,.9,G);dot(v+4,-14,1);dot(v+4,14,1)}
+ }
+ if(stage===4||stage===5)for(let a=0;a<4;a++)line([a*16,-17,a*16+5,-9,a*16-2,6,a*16+5,19],1,M,1.5)
+ if(stage===7)for(let a=0;a<5;a++)line([a*13,-9,a*13+8,0,a*13,10],1,M)
+ line([25,-6,34,0,25,6],2,K)
  },Math.atan2(q.y-p.y,q.x-p.x))
  }
+}
+function drawMap(){return layer(()=>{
+ seed=497+stage*315
+ c.drawImage(paper,0,0,450,800)
+ scenery()
+ if(altRoad)lane(altRoad.slice(0,5))
+ lane(road)
+ for(let p of landmarks)landmark(stage,p.x,p.y,.95)
  for(let {x,y} of pads){
- let p=[x-24,y+18,x+21,y+18,x+26,y+26,x-17,y+26]
- hatch(p,x-26,y+16,54,12)
- box(x-24,y-22,48,44,P,1.3,G)
- line([x-25,y+15,x-25,y-23,x-6,y-23],.8,K);line([x-8,y,x+8,y],2,M);line([x,y-8,x,y+8],2,M)
+ local(x,y,1,()=>{
+ let p=[-21,-14,-15,-20,15,-20,21,-14,21,14,15,20,-15,20,-21,14,-21,-14]
+ hatch([-21,15,19,13,26,24,-15,24],-24,13,51,15,G,3)
+ if(stage===2||stage===4)box(-21,-19,42,38,P,1.25)
+ else if(stage===3||stage===7)ring(0,0,21,P,1.5)
+ else poly(p,P,1.3,D)
+ if(stage===1||stage===4||stage===5)for(let i of [-1,1])for(let k of [-1,1])dot(i*14,k*13,1.5,G)
+ if(stage===6)poly([0,-18,18,0,0,18,-18,0],null,1,M)
+ line([-7,0,7,0],1.6,G);line([0,-7,0,7],1.6,G)
+ })
  }
- let a=road[0],b=road[end]
- ring(a.x,a.y,23,K);txt('潮',a.x,a.y,23,P)
- ring(b.x,b.y,30,P,2);ring(b.x,b.y,26,K);txt('核',b.x,b.y,26,P)
+ let b=road[end]
+ for(let a of altRoad?[road[0],altRoad[0]]:[road[0]]){ring(a.x,a.y,23,K);txt('潮',a.x,a.y,23,P)}
+ ring(b.x,b.y,29,P,2);ring(b.x,b.y,25,K);txt('核',b.x,b.y,26,P)
  line([15,110,435,110],2);line([15,655,435,655],2)
 })}
+function weather(t){
+ if(prefs.light)return
+ seed=737
+ c.save();c.globalAlpha=.55
+ for(let i=0;i<[17,67,18,45,30,17,23,24][stage];i++){
+ let x=r()*450,y=r()*545,u=t*(.45+r()*.9)
+ if(stage===0){
+ local(x+sin(u)*18,110+(y+u*16)%545,1,()=>poly([-6,0,2,-2,8,0,0,1],G,0),u)
+ }else if(stage===1){
+ x=(x-t*80%450+450)%450;y=110+(y+t*295)%545;line([x,y,x-6,y+19],.95,W,.15)
+ }else if(stage===2||stage===6){
+ c.globalAlpha=stage===2&&misty()?.48:.21
+ x=(x+u*24)%650-100
+ for(let k=0;k<6;k++)line([x,y+110+k*3,x+60,y+106+k*3,x+150,y+110+k*3],3,W)
+ }else if(stage===3)dot(x+sin(u)*12,110+(y+u*40)%545,1+r()*1.7,i%2?W:M)
+ else if(stage===4||stage===5){let v=655-(y+u*32)%545;line([x,v,x+3,v+6],1.6,stage===4?W:G)}
+ else {let v=y+sin(u)*7+110;line([x-9,v,x,v-4,x+10,v],1.4,W)}
+ }
+ c.restore()
+}
+function misty(){return stage===2&&g.clock%12>9}
 function tower(k,col,time=0){
  poly([-22,17,-14,8,-11,-9,11,-9,15,8,22,17,0,22],K)
  for(let i=0;i<6;i++)line([-13+i*5,14,-10+i*4,3],1,G)
@@ -873,6 +1508,18 @@ function finishFx(){
 
 function enemy(e,time,portrait=false){
  seed=99+e.k
+ if(e.boss||portrait&&rulers.includes(e.k)){
+ bossPortrait(e,e.x,e.y,portrait?.92:1.12,time)
+ if(e.shield)ring(e.x,e.y,33,null,2,D)
+ if(e.silence>0)stamp(e.x+23,e.y,'封印')
+ if(e.freeze>0)ring(e.x,e.y,30,null,3,G)
+ if(e.warn>0){
+ ring(e.x,e.y,36+9*e.warn,null,2)
+ for(let t of e.targets||[])ring(t.x,t.y,28,null,2)
+ }
+ return
+ }
+ if(e.copy){c.save();c.globalAlpha=.63;bossPortrait({k:11},e.x,e.y,.88,time);c.restore();return}
  local(e.x,e.y,e.small?.62:[1,.8,1.2,1.46,1,1,.87,1,1,1.4][e.k],()=>{
  let f=e.flash>0?G:K
  for(let i=0;i<6;i++)line([-9+i*3,6,-16+i*6+sin(time*10+i)*4,15+j(4)],3,f)
@@ -884,7 +1531,12 @@ function enemy(e,time,portrait=false){
  if(e.k===5){poly([-24,-10,0,-29,24,-10],P,2);txt('十',0,-17,12);line([16,16,21,-20],3);ring(21,-21,4,P,2)}
  if(e.k===6)for(let a of [-1,1]){line([a*9,8,a*24,-4,a*18,18,a*25,19],3);line([a*4,-13,a*9,-30],2)}
  if(e.k===7){poly([-13,-17,0,-23,13,-17,11,3,5,12,-5,12,-11,3],P);dot(-6,-4,5);dot(6,-4,5)}
- if(e.k===8)for(let a of [-1,1]){ring(13*a,-15,10,K);dot(14*a,-16,4,P);dot(15*a,-16,2)}
+ if(e.boss)for(let b of g.foes)if(b.owner===e)b.hp=0
+ if(e.revive&&e.silence<=0){
+ let bone=monster(0,Math.round(e.max*.27),e.d,true)
+ g.foes.push(bone);floatText(bone,'复生')
+ }
+ if(e.k===8&&e.silence<=0)for(let a of [-1,1]){ring(13*a,-15,10,K);dot(14*a,-16,4,P);dot(15*a,-16,2)}
  if(e.k===9){for(let a of [-1,1]){poly([a*5,-14,a*25,-34,a*21,-12,a*12,5],K);line([a*10,-11,a*21,-24],1,P)}ring(0,-21,10,K);dot(0,-21,5,P);dot(0,-21,3)}
  if(e.shield)ring(0,0,22,null,2,D)
  if(e.poison>0||e.burn>0||e.mark>0)txt(e.poison>0?'毒':e.burn>0?'燃':'印',17,11,12)
@@ -899,14 +1551,15 @@ function enemy(e,time,portrait=false){
  if(e.flash>0)line([-17,10,19,-13],2.7,W)
  },sin(time*8+e.d)*.09+(e.flash>0?e.tilt*e.flash*3.6:0))
  if(portrait)return
- let y=e.y-([3,9].includes(e.k)?55:31)
+ let y=e.y-31
+ if(e.silence>0)txt('封',e.x+18,e.y-15,15)
  rect(e.x-14,y,28,4,W);rect(e.x-14,y,28*e.hp/e.max,4,K)
 }
 function battle(time){
  c.save();c.beginPath();c.rect(0,110,450,545);c.clip()
  if(prefs.shake)c.translate(g.shake*cos(time*111),g.shake*sin(time*135))
  c.drawImage(map,0,0,450,800)
- terrainFx(time)
+ weather(time);terrainFx(time)
  if(focus){
  c.save();c.beginPath();c.rect(0,111,450,543);c.clip()
  c.setLineDash([6,5]);ring(focus.x,focus.y,stats(focus).range,'#19191912',2);c.restore()
@@ -915,6 +1568,7 @@ function battle(time){
  seed=t.x+t.y
  local(t.x,t.y,.94,()=>citadel(t,time))
  for(let i=0;i<t.lv;i++)dot(t.x+(i-(t.lv-1)/2)*7,t.y+14,2.2,W)
+ if(t.mute>0){ring(t.x,t.y,21,P);txt('封',t.x,t.y,22)}
  if(t.path&&!t.partner)txt(t.path===1?'甲':'乙',t.x+19,t.y-17,13)
  }
  for(let e of g.foes)enemy(e,time)
@@ -969,7 +1623,7 @@ function battle(time){
  }
  c.globalAlpha=1
  }
- finishFx();c.restore()
+ finishFx();runeFx();c.restore()
 }
 // UI 与交互，所有点击区域均采用 450 × 800 逻辑坐标
 function hit(x,y,w,h,fn){buttons.push({x,y,w,h,fn})}
@@ -980,7 +1634,7 @@ function btn(x,y,w,h,t,fn,dark=false,z=17){
 // 原创配乐「渡墨」：每小节八个八分音符，十六小节。音尾和回声跨越循环边界。
 let musicOn=true,audioCtx,musicNode,musicGain
 try{musicOn=localStorage.getItem('mochao.music')!=='off'}catch{}
-function compose(ac){
+function compose(ac,battleScore=false){
  const hz=24000,step=9000,length=128*step
  const buffer=ac.createBuffer(1,length,hz),out=buffer.getChannelData(0)
  // 预计算正弦表，叠加不同泛音模拟拨弦、箫与低鼓
@@ -1003,6 +1657,17 @@ function compose(ac){
  out[(start+i)%length]+=amp*v*Math.min(1,i/attack,(count-i)/(voice===1?5500:600))
  amp*=fade
  }
+ }
+ // 首领段「破阵」与主曲同周期，用急鼓和低音弦乐交替
+ if(battleScore){
+ for(let i=0;i<16;i++){
+ let a=i*8,b=[38,38,34,36,38,41,36,33][i%8]
+ for(let v of [0,1.5,3,4,6.5])note(a+v,43+v,1.7,v===0?.36:.21,2)
+ note(a,b,7,.29);note(a+4,b+7,3,.19)
+ for(let j=0;j<4;j++)note(a+j*2+.04,b+[12,19,24,15][(j+i)%4],2.5,.14)
+ if(i%2===0){note(a+2,b+24,5,.13,1);note(a+7,b+22,3,.13,1)}
+ }
+ return buffer
  }
  const roots=[38,36,33,38,41,36,43,33,38,41,36,43,34,36,33,38]
  const strings=[[62,69,65],[60,67,62],[57,64,69],[62,65,69],[65,72,69],[60,67,64],[67,74,69],[57,64,60],
@@ -1092,6 +1757,16 @@ function towerSound(k,hit=false){
  src.onended=()=>{voices--;src.disconnect();gain.disconnect()}
  src.start(now+(hit&&k===3?.046:0))
 }
+let bossTrack,bossGain,playingBoss=false
+function scoreMix(){
+ if(!bossGain)return
+ let on=!!(g?.boss?.hp>0&&!['home','win','lose'].includes(mode)&&!(mode==='book'&&back==='home')&&!(mode==='guide'&&guideBack==='home'))
+ if(on===playingBoss)return
+ playingBoss=on
+ bossGain.gain.setTargetAtTime(on?.85:0,audioCtx.currentTime,.16)
+ normalGain.gain.setTargetAtTime(on?0:1,audioCtx.currentTime,.16)
+}
+let normalGain
 function syncAudio(){
  try{
  if(document.hidden||(!musicOn&&!soundOn)){
@@ -1112,7 +1787,11 @@ function syncAudio(){
  if(musicOn&&!musicNode){
  musicNode=audioCtx.createBufferSource()
  musicNode.buffer=compose(audioCtx);musicNode.loop=true
- musicNode.connect(musicGain);musicNode.start()
+ normalGain=audioCtx.createGain();normalGain.connect(musicGain)
+ musicNode.connect(normalGain);musicNode.start()
+ bossTrack=audioCtx.createBufferSource();bossTrack.buffer=compose(audioCtx,true);bossTrack.loop=true
+ bossGain=audioCtx.createGain();bossGain.gain.value=0;bossGain.connect(musicGain)
+ bossTrack.connect(bossGain);bossTrack.start()
  }
  musicGain.gain.setTargetAtTime(musicOn?.32:0,audioCtx.currentTime,.012)
  fxBus.gain.setTargetAtTime(soundOn?.18:0,audioCtx.currentTime,.006)
@@ -1130,14 +1809,71 @@ function musicButton(x,y){
  try{localStorage.setItem('mochao.music',musicOn?'on':'off')}catch{}
  },false,15)
 }
+// 公告按发布时间追加。日期、标题之后，每项改动单独写一个字符串。
+const updates=[
+ ['2026.12.29','墨潮开卷','首批四种防御塔登场。','守住八波墨潮即可过关。','每波结束可从三件墨宝中选一件。'],
+ ['2026.12.29','塔与异兽','新增毒塔、炮塔和风塔，共七种塔。','首次遇见的怪物会自动收入异兽录。','异兽录中可查看怪物特性和应对技巧。'],
+ ['2026.12.29','逐关迎敌','四张地图改为依次闯关。','敌人逐关增强。','通关后自动保存进度。','失守后可以重试当前关卡。'],
+ ['2026.12.29','弦声与炮响','加入循环背景音乐。','七种塔各有发射和命中音效。','塔面板显示每秒攻击次数。','再点同一座塔即可取消选中。'],
+ ['2026.12.29','元素连携与合塔','新增八种元素反应。','新增五种融合塔。','选定分支的塔升至三阶可解锁绝技。','墨宝增至 88 项，每轮可免费重抽一次。'],
+ ['2026.12.29','画符御敌，八关开战','新增五种符术。','画叉可打断首领蓄力。','重绘八张主题地图。','八位首领各有三段招式。'],
+ ['2026.12.29','更新公告上线','可从封面或暂停页查看历次更新。','未读公告会显示「新」字标记。','打开公告后自动清除标记。'],
+ ['2026.12.29','守卷堂开放','消耗墨魂可修习兵道、术道和财道天赋。','六位守卷人可自由切换。','新增十六项成就，奖励自动入账。','修复失守后重复提示雷塔和金币解锁的问题。'],
+ ['2026.12.29','公告改为分点展示','每项改动单独列出，方便快速浏览。','历次公告也已按新格式整理。']
+]
+let noticePage=0,noticeFrom='home',noticeRead=0
+try{noticeRead=Number(localStorage.getItem('mochao.notice'))||0}catch{}
+function noticeButton(x,y){
+ btn(x,y,108,42,'更新公告',()=>{
+  noticeFrom=mode;mode='news';noticePage=0;noticeRead=updates.length
+  try{localStorage.setItem('mochao.notice',String(noticeRead))}catch{}
+ },false,17)
+ if(noticeRead<updates.length){
+  box(x+96,y-6,23,23,K)
+  txt('新',x+107,y+6,15,P)
+ }
+}
+function notices(){
+ back=noticeFrom;heading('更新公告')
+ let pages=Math.ceil(updates.length/3)
+ for(let i=0;i<3;i++){
+  let index=updates.length-1-noticePage*3-i
+  if(index<0)break
+  let [date,title,...items]=updates[index],y=116+i*190
+  box(20,y,410,178,P,1.6)
+  brush(30,y+12,74,30)
+  txt(index===updates.length-1?'最新':'第 '+(index+1)+' 记',67,y+27,15,P)
+  txt(title,218,y+27,20)
+  txt(date,369,y+28,15,D)
+  line([36,y+51,414,y+51],1,M)
+  items.forEach((item,j)=>{
+   let row=y+54+(j+.5)*116/items.length
+   dot(43,row,3)
+   c.save()
+   c.font='700 17px "Kaiti SC",KaiTi,STKaiti,"Songti SC",serif'
+   c.textAlign='left';c.textBaseline='middle';c.fillStyle=K
+   c.fillText(item,57,row,354)
+   c.restore()
+  })
+ }
+ if(noticePage>0)btn(27,713,119,51,'较新公告',()=>noticePage--)
+ txt((noticePage+1)+' / '+pages,225,739,19)
+ if(noticePage+1<pages)btn(304,713,119,51,'较早公告',()=>noticePage++,true)
+}
 function home(){
 
  c.drawImage(cover,0,0,450,800);soundButton(307,15);musicButton(374,15)
+ noticeButton(19,15)
+ txt('墨魂 '+soul.balance,220,36,18)
+ box(20,552,410,62,P,2)
+ btn(27,559,143,48,'守卷人 · '+keepers[soul.hero][0],()=>soulTab(0),false,16)
+ btn(178,559,116,48,'天赋树',()=>soulTab(1),true)
+ btn(302,559,121,48,'成就 '+soul.done.length+'/16',()=>soulTab(2),false,16)
  box(92,627,266,87,P,2)
- brush(103,640,244,59);txt(cleared===4?'再 开 一 卷':cleared?'续战 · '+scrolls[cleared][0]:'开 卷 迎 敌',225,669,25,P)
+ brush(103,640,244,59);txt(cleared===scrolls.length?'再 开 一 卷':cleared?'续战 · '+scrolls[cleared][0]:'开 卷 迎 敌',225,669,25,P)
  hit(90,625,270,90,continueRun)
- btn(24,729,143,48,'异兽录 '+seen.size+'/10',book, false,16);btn(177,729,96,48,'墨谱',()=>guide())
- box(283,729,143,48,P);txt(cleared===4?'四关全破':chapter(cleared)+' / 共四关',354,753,15)
+ btn(24,729,143,48,'异兽录 '+seen.size+'/16',book, false,16);btn(177,729,96,48,'墨谱',()=>guide())
+ box(283,729,143,48,P);txt(cleared===scrolls.length?'八关全破':chapter(cleared)+' / 共八关',354,753,15)
 }
 function heading(title){
  c.drawImage(paper,0,0,450,800)
@@ -1147,18 +1883,18 @@ function heading(title){
 function book(){back=mode;mode='book';page=0}
 function catalogue(){
  heading('异 兽 录')
- txt('已遇见 '+seen.size+' / 10   ·   初遇自动收录',225,126,17)
- for(let i=0;i<5;i++){
- let k=page*5+i,y=156+i*107,[name,hp,v,loss,desc,tip]=beasts[k]
+ txt('已遇见 '+seen.size+' / 16   ·   初遇自动收录',225,126,17)
+ for(let i=0;i<4;i++){
+ let k=page*4+i,y=170+i*129,[name,hp,v,loss,desc,tip]=beasts[k]
  box(20,y,410,98,P,1.4)
  if(!seen.has(k)){txt('？',68,y+48,31,G);txt('未曾遇见 · '+chapter(debut[k])+'登场',246,y+50,17,G);continue}
  enemy({x:69,y:y+55,k,d:0},0,true)
- txt(name,141,y+22,21);txt('血量 ×'+hp+'   速度 ×'+v+'   扣 '+loss,295,y+23,14)
+ txt(name,141,y+22,name.length>3?17:21);txt('血量 ×'+hp+'   速度 ×'+v+'   扣 '+loss,295,y+23,14)
  txt(desc,263,y+50,16);txt(tip,263,y+76,15,D)
  }
- btn(42,713,112,52,'上一页',()=>page=1-page)
- txt((page+1)+' / 2',225,739,20)
- btn(296,713,112,52,'下一页',()=>page=1-page,true)
+ btn(42,713,112,52,'上一页',()=>page=(page+3)%4)
+ txt((page+1)+' / 4',225,739,20)
+ btn(296,713,112,52,'下一页',()=>page=(page+1)%4,true)
 }
 function pause(){resume=mode;mode='pause'}
 // 塔管理：选择副塔后再次确认，主塔格保留，副塔格释放。双塔独立升级。
@@ -1169,7 +1905,7 @@ function combine(){
  if(id<0||a.lv<2||b.lv<2||a.partner||b.partner||!g.towers.includes(b))return
  buy(65,()=>{
  g.towers.splice(g.towers.indexOf(b),1)
- a.partner=b;a.fusion=id;a.paid+=65
+ a.partner=b;a.fusion=id;a.paid+=65;collect('joins',id);reflect()
  b.x=a.x;b.y=a.y;b.pad=a.pad
  mode=resume;side=0;mate=null
  say(fusions[id][2]+' · 双塔合成')
@@ -1208,8 +1944,8 @@ function forge(){
  if(timer>0)txt(msg,225,522,15)
 }
 function towerPanel(){
- let a=focus,t=parts(a)[side]||a,s=stats(t),v=30*t.lv+20
- let refund=Math.floor(parts(a).reduce((n,b)=>n+b.paid,0)*.7)
+ let a=focus,t=parts(a)[side]||a,s=stats(t),v=Math.round((30*t.lv+20)*(g.hero===3?.8:1))
+ let refund=Math.floor(parts(a).reduce((n,b)=>n+b.paid,0)*(.7+.05*g.lv[7])+1e-7)
  txt(a.partner?fusions[a.fusion][2]+' · '+(side?'副':'主')+types[t.k]:towerName(t)+' · '+t.lv+'阶',97,668,17)
  txt(a.partner?'点此切换主副塔':t.lv===3&&t.path?'四击 · '+finishers[t.k]:t.path?'三阶觉醒 · '+finishers[t.k]:'分支 + 三阶解锁绝技',97,688,13,D)
  if(a.partner)hit(5,655,184,45,()=>side=1-side)
@@ -1238,7 +1974,20 @@ function guide(tab=0){guideBack=mode;guideTab=tab;guidePage=0;mode='guide'}
 const rarity=['普通','稀有','史诗','传说']
 function manual(){
  back=guideBack;heading('墨 谱')
- ;['元素反应','融合塔','墨宝 '+gifts.length].forEach((n,i)=>btn(20+139*i,111,130,46,n,()=>{guideTab=i;guidePage=0},guideTab===i))
+ ;['元素反应','融合塔','墨宝 '+gifts.length,'画符诀'].forEach((n,i)=>btn(18+105*i,111,98,46,n,()=>{guideTab=i;guidePage=0},guideTab===i,16))
+ if(guideTab===3){
+ txt('敌人入场后点「画符」· 暂停瞄准，松手施法',225,193,16)
+ seals.forEach(([symbol,name,cost,desc],i)=>{
+ let y=251+i*83
+ box(21,y-34,408,71,P)
+ txt(symbol,61,y,27);txt(name,130,y-12,20);txt(sealPrice(i,guideBack==='home'?soul.hero:g.hero)+' 能量',130,y+13,14)
+ txt(desc,301,y,15)
+ })
+ txt('斩墨与天雷划过目标所在的行或列',225,663,16)
+ txt('封印要画两条交叉斜线，能打断首领蓄力',225,699,16)
+ txt('未命中或取消不消耗能量',225,745,17)
+ return
+ }
  if(!guideTab){
  txt('同一敌人 2.25 秒内命中两种攻击 · 顺序不限',225,188,15)
  reactions.forEach(([a,b,n,d],i)=>{
@@ -1276,7 +2025,9 @@ function reward(){
  rect(0,0,450,800,'#191919aa')
  box(22,96,406,616,P,3);box(29,103,392,602,null,1)
  txt('择 一 墨 宝',225,149,31)
- txt('第 '+g.wave+' 波守毕   ·   金币 +30   ·   连携 '+g.combos+' 次',225,194,16)
+ txt('第 '+g.wave+' 波守毕   ·   金币 +30   ·   连携 '+g.combos+' 次',225,185,16)
+ txt(g.unlock||('本关墨魂 +'+g.souls+'   ·   '+keepers[g.hero][0]+'守卷'),225,208,15)
+ txt(g.newAwards.length?'成就达成 · '+g.newAwards[0]+(g.newAwards.length>1?' 等 '+g.newAwards.length+' 项':''):'本波墨魂 +2 · 已自动入账',225,686,14,D)
  g.choices.forEach((id,i)=>{
  let y=226+i*119,q=rank(id),[name,desc,apply,k]=gifts[id]
  box(48,y,354,103,P,q>1?3:1.5,q===3?A:K)
@@ -1286,10 +2037,10 @@ function reward(){
  txt(name,203,y+32,22,q===3?A:K)
  txt(desc,255,y+71,15)
  box(323,y+15,53,30,q===3?A:K,0);txt(rarity[q],349,y+30,16,P)
- hit(48,y,354,103,()=>{apply();g.picked.push(id);mode='ready'})
+ hit(48,y,354,103,()=>{apply();g.newAwards=[];g.picked.push(id);mode='ready'})
  })
  btn(54,606,143,59,'查阅墨谱',()=>guide(2))
- btn(211,606,183,59,g.refresh?'免费重抽 1':'已重抽',()=>{if(g.refresh){g.refresh--;deal(g.choices)}},!!g.refresh)
+ btn(211,606,183,59,g.refresh?'免费重抽 '+g.refresh:'已重抽',()=>{if(g.refresh){g.refresh--;deal(g.choices)}},!!g.refresh)
 }
 
 function hud(){
@@ -1310,9 +2061,15 @@ function hud(){
  if(mode==='pick'||mode==='confirm')return
  if(focus){towerPanel()
  }else{
- txt(sel<0?(preparing?'点塔牌 → 点空地布防':'点击已建塔可强化'):(types[sel]+'塔 · '+['速射','范围伤害','减速','连锁','持续伤害','重型爆破','群切'][sel]+' · '+(1/stats({k:sel,lv:1,path:0}).gap).toFixed(2)+' 次/秒'),117,680,15)
- if(preparing)btn(239,661,196,39,(g.wave+1)%4?'迎战  →':'首领来袭  →',wave,true)
- else txt('余敌  '+(g.left+g.foes.length)+'   ·   守住墨核',336,681,15)
+ if(g.boss?.hp>0&&!preparing&&sel<0)bossBar(g.boss)
+ else{
+ if(preparing&&sel<0){
+ txt(themes[stage]+' · '+beasts[rulers[stage]][0],119,669,15)
+ txt(terrainNotes[stage],119,690,14)
+ }else txt(sel<0?(preparing?'点塔牌布防':'点画符 · 横竖圈叉或长按'):(types[sel]+'塔 · '+['速射','范围伤害','减速','连锁','持续伤害','重型爆破','群切'][sel]+' · '+(1/stats({k:sel,lv:1,path:0}).gap).toFixed(2)+' 次/秒'),117,680,15)
+ if(preparing)btn(239,661,196,39,(g.wave+1)%4?'迎战  →':beasts[rulers[stage]][0]+' 来袭  →',wave,true)
+ else txt('余敌  '+(g.left+g.foes.length)+'   ·   '+(misty()?'起雾 · 射程缩短':'守住墨核'),336,681,15)
+ }
  for(let i=0;i<7;i++){
  let x=5+i*49,lock=i===3&&best<4
  box(x,708,45,78,P,i===sel?4:1.4)
@@ -1321,14 +2078,14 @@ function hud(){
  txt(lock?'锁':cost[i],x+22,773,15)
  hit(x-1,708,48,78,()=>{if(lock)return say('守过第 4 波永久解锁');sel=sel===i?-1:i})
  }
- btn(350,708,89,78,'',skill,g.mana>=60)
- txt('泼墨',391,733,19,g.mana>=60?P:K)
- txt('全屏 60',391,763,14,g.mana>=60?P:K)
+ btn(350,708,89,78,'',skill,g.mana>=sealPrice(0))
+ txt('画符',394,733,19,g.mana>=sealPrice(0)?P:K)
+ txt(sealPrice(0)+' 起',394,763,14,g.mana>=sealPrice(0)?P:K)
  }
 }
 function overlay(){
  buttons=[];rect(0,0,450,800,'#19191999');box(30,179,390,442,P,3);box(37,186,376,428,null,1)
- let title={pause:'暂 歇',gift:'择 一 墨 宝',branch:'选 择 分 支',lose:'墨 核 已 破',win:cleared===4?'四 关 全 破':'此 关 告 捷'}[mode]
+ let title={pause:'暂 歇',gift:'择 一 墨 宝',branch:'选 择 分 支',lose:'墨 核 已 破',win:cleared===scrolls.length?'八 关 全 破':'此 关 告 捷'}[mode]
  txt(title,225,237,32)
  if(mode==='branch'){
  let t=parts(focus)[side]||focus
@@ -1342,16 +2099,21 @@ function overlay(){
  }else if(mode==='win'){
  let final=cleared===scrolls.length
  txt(chapter(stage)+' · '+scrolls[stage][0]+'   八波守毕',225,294,20)
- txt(final?'守住四关共三十二波':('下一关 · '+scrolls[cleared][0]),225,345,21)
- txt(final?'再开一卷将从第一关出发':scrolls[cleared][1],225,382,16)
- txt(final?'永久解锁和异兽录保留':'关卡已保存 · 换关后重新布阵与选宝',225,417,15)
+ txt(final?'守住八关共六十四波':('下一关 · '+scrolls[cleared][0]),225,333,19)
+ txt('本关墨魂 +'+g.souls+(g.firstWin?'（含首通 25）':'')+'  ·  成就 '+g.medals.length,225,365,16)
+ btn(92,391,266,47,'守卷堂 · 墨魂 '+soul.balance,()=>soulTab(1))
  btn(91,453,268,59,final?'再开一卷':'进入'+chapter(cleared)+'  →',continueRun,true,20)
  btn(91,533,268,54,'返回封面',()=>{clear();mode='home'})
  }else{
  let paused=mode==='pause'
- txt(chapter(stage)+' · '+scrolls[stage][0]+(paused?'   共八波':'   守住 '+(g.wave-1)+' 波'),225,291,20)
- if(!paused)txt(best>=4?'雷塔已解锁 · 初始金币 +20':best>=2?'初始金币 +20 · 四波解锁雷塔':'守过两波可增加初始金币',225,335,16)
+ txt(chapter(stage)+' · '+scrolls[stage][0]+(paused?'   '+keepers[g.hero][0]:'   守住 '+(g.wave-1)+' 波'),225,291,20)
+ if(!paused){
+ txt('击杀 '+g.slain+'   ·   墨魂 +'+g.souls+'   ·   新成就 '+g.medals.length,225,333,17)
+ txt(g.medals.length?'达成「'+g.medals.at(-1)+'」':'本关获得的墨魂已保留',225,369,16,D)
+ btn(96,394,258,52,'守卷堂 · 墨魂 '+soul.balance,()=>soulTab(1))
+ }
  if(paused){
+ noticeButton(19,12)
 
  ;[['shake','震动'],['numbers','数字'],['light','精简']].forEach(([key,name],i)=>{
  btn(66+i*108,313,102,39,name+(prefs[key]?'开':'关'),()=>switchView(key),prefs[key],15)
@@ -1362,7 +2124,9 @@ function overlay(){
  }
 }
 function draw(time){
- painted=mode;buttons=[];seed=78
+ scoreMix();painted=mode;buttons=[];seed=78
+ if(mode==='training')return training()
+ if(mode==='news')return notices()
  if(mode==='guide')return manual()
  if(mode==='home')return home()
  if(mode==='book')return catalogue()
@@ -1377,6 +2141,8 @@ function draw(time){
  return
  }
  c.drawImage(paper,0,0,450,800);battle(g.clock);hud()
+ if(mode==='ink'){inkPanel();return}
+ if(mode==='fight')bossBanner()
  if(mode==='pick'||mode==='confirm')return forge()
  if(mode==='gift'){buttons=[];return reward()}
  if(!['fight','ready'].includes(mode))overlay()
@@ -1386,22 +2152,46 @@ function target(e){
  let a=canvas.getBoundingClientRect(),x=(e.clientX-a.left)*450/a.width,y=(e.clientY-a.top)*800/a.height
  return buttons.find(b=>x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h)
 }
-canvas.onpointermove=e=>canvas.style.cursor=target(e)?'pointer':'default'
+canvas.onpointermove=e=>{
+ canvas.style.cursor=target(e)?'pointer':mode==='ink'?'crosshair':'default'
+ penMove(e)
+}
 canvas.onpointerdown=e=>{
- if(!e.isPrimary||e.button!==0)return
+ if(!e.isPrimary||e.button!==0||mode==='fight'&&g.intro>0)return
  let b=target(e)
+ if(mode==='ink'&&!b){
+ let p=pointOf(e)
+ if(p.y>=110&&p.y<=655){
+ penId=e.pointerId;stroke=[p];penStart=performance.now();penHint=''
+ canvas.setPointerCapture(penId)
+ }
+ return
+ }
  if(b){timer=0;b.fn()}else if(['ready','fight'].includes(mode))clear()
  syncAudio()
  draw(performance.now()/1000)
 }
-document.onvisibilitychange=()=>{if(audioCtx)syncAudio();if(document.hidden&&mode==='fight'){pause();draw(last/1000)}}
+canvas.onpointerup=e=>{
+ if(mode!=='ink'||e.pointerId!==penId)return
+ penMove(e);finishPen();draw(performance.now()/1000)
+}
+canvas.onpointercancel=e=>{if(e.pointerId===penId)stroke=slash=penId=null}
+document.onvisibilitychange=()=>{
+ if(audioCtx)syncAudio()
+ if(document.hidden)reflect()
+ if(document.hidden&&mode==='ink')closePen()
+ if(document.hidden&&mode==='fight'){pause();draw(last/1000)}
+}
 let last=0,painted=""
 function frame(now){
  let dt=Math.min(.08,(now-last)/1000);last=now
- let active=mode==="fight"||timer>0||painted!==mode
+ let active=mode==="ink"||mode==="fight"||timer>0||painted!==mode
  timer-=dt
  if(mode==="fight")g.slow=Math.max(0,g.slow-dt)
  for(let left=dt*speed*(g?.slow>0?.32:1);left>0&&mode==='fight';left-=1/60)update(Math.min(left,1/60))
+ if(dirty&&mode==='fight'&&Math.floor(g.clock*2)!==g.lastSave){
+ g.lastSave=Math.floor(g.clock*2);reflect()
+ }
  if(active)draw(now/1000)
  requestAnimationFrame(frame)
 }
